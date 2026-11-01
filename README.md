@@ -19,7 +19,7 @@ Work Space, connected messaging apps, ONE AI, vaults, automated backups, employe
 ## 1. Create Supabase project
 1. Create a project at https://supabase.com.
 2. Open **Project Settings → API**.
-3. Copy the Project URL and `publishable key.
+3. Copy the Project URL and `publishable` key.
 4. Open **SQL Editor**, paste `supabase/schema.sql`, and run it.
 5. In **Authentication → URL Configuration**, set the Site URL to your deployed URL (for local development use `http://localhost:3000`) and add redirect URL `http://localhost:3000/auth/callback` plus your production `/auth/callback` URL.
 
