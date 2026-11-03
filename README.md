@@ -56,3 +56,9 @@ Open http://localhost:3000.
 3. ONE GUARD: stronger account controls, session management and security event history.
 4. Inbox integrations: official provider APIs and OAuth consent.
 5. Vaults and backup: encryption/key management and restore workflows.
+
+## Personal Space productivity tools
+
+The dashboard includes real, account-scoped **Tasks**, **Notes**, and **Reminders** in addition to private file uploads and the image gallery. Entries are persisted in `public.personal_entries` with Row Level Security enforcing per-user ownership. Tasks can be marked complete; notes, tasks and reminders can be edited or deleted.
+
+For an existing Supabase project, run the new `personal_entries` SQL section in `supabase/schema.sql` (or apply the matching migration) before deploying this version.
