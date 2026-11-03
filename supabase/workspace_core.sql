@@ -77,3 +77,7 @@ drop policy if exists user_audit_select_own on public.user_audit_events;
 create policy user_audit_select_own on public.user_audit_events for select to authenticated using(user_id=(select auth.uid()));
 drop policy if exists user_audit_insert_own on public.user_audit_events;
 create policy user_audit_insert_own on public.user_audit_events for insert to authenticated with check(user_id=(select auth.uid()));
+-- The public API role must never read or write private workspace rows.
+revoke all on table public.workspaces,public.workspace_members,public.workspace_projects,public.workspace_tasks,public.workspace_announcements,public.workspace_attendance,public.user_audit_events from anon;
+grant select,insert,update,delete on table public.workspaces,public.workspace_members,public.workspace_projects,public.workspace_tasks,public.workspace_announcements,public.workspace_attendance to authenticated;
+grant select,insert on table public.user_audit_events to authenticated;
