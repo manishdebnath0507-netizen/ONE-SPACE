@@ -62,3 +62,12 @@ Open http://localhost:3000.
 The dashboard includes real, account-scoped **Tasks**, **Notes**, and **Reminders** in addition to private file uploads and the image gallery. Entries are persisted in `public.personal_entries` with Row Level Security enforcing per-user ownership. Tasks can be marked complete; notes, tasks and reminders can be edited or deleted.
 
 For an existing Supabase project, run the new `personal_entries` SQL section in `supabase/schema.sql` (or apply the matching migration) before deploying this version.
+
+ 
+## ONE CONNECT foundation
+
+The integration hub is available at `/dashboard/connections`, the Unified Inbox at `/dashboard/inbox`, and provider-specific panels at `/dashboard/apps/<provider>`. The first foundation release includes the provider catalogue, capability notes, account registry, normalized inbox schema and read-only UI. It intentionally does not show fake connected accounts or sample messages.
+
+Run `supabase/one_connect_schema.sql` against the existing Supabase project to create the integration registry and normalized inbox tables. The matching schema is also documented in `supabase/schema.sql`. The browser can only read rows belonging to the signed-in user; trusted server-side workers will own writes.
+
+See [ONE CONNECT architecture](docs/one-connect-architecture.md) for the OAuth broker, token vault, provider adapters, webhook/sync worker, permissions and rollout plan. Provider client secrets and tokens must remain server-side. OAuth connections are not active until each provider's developer app, callback URL, requested scopes and review requirements are configured.
