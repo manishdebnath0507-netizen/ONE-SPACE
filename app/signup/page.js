@@ -1,27 +1,2 @@
-"use client";
-import Link from "next/link";
-import { useState } from "react";
-import { getSupabase } from "@/lib/supabase";
-
-export default function Signup() {
-  const [name,setName]=useState(""); const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
-  const [error,setError]=useState(""); const [notice,setNotice]=useState(""); const [busy,setBusy]=useState(false);
-  async function submit(e) {
-    e.preventDefault(); setBusy(true); setError(""); setNotice("");
-    try {
-      const {data,error}=await getSupabase().auth.signUp({email,password,options:{data:{full_name:name},emailRedirectTo:`${window.location.origin}/auth/callback`}});
-      if(error) throw error;
-      if(data.session) window.location.href="/dashboard";
-      else setNotice("Account created. Check your email to confirm your address, then sign in.");
-    } catch(err) { setError(err.message || "Unable to create account."); }
-    finally { setBusy(false); }
-  }
-  return <main className="auth-shell"><Link className="brand" href="/">◈ ONE SPACE</Link><section className="auth-card">
-    <div className="eyebrow">GET STARTED</div><h1>Make room for everything.</h1><p className="muted">Create your private ONE SPACE account.</p>
-    <form onSubmit={submit}><label>Your name</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="Your name" required />
-    <label>Email address</label><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" required />
-    <label>Password <span className="hint">(at least 8 characters)</span></label><input type="password" minLength="8" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Create a password" required />
-    {error && <p className="error">{error}</p>}{notice && <p className="success">{notice}</p>}<button className="primary full" disabled={busy}>{busy?"Creating account…":"Create account"}</button></form>
-    <p className="auth-foot">Already have an account? <Link href="/login">Sign in</Link></p>
-  </section><p className="fineprint">Your files stay private to your account.</p></main>;
-}
+"use client";import Link from "next/link";import {useState} from "react";import {getSupabase} from "@/lib/supabase";const SITE=process.env.NEXT_PUBLIC_SITE_URL||"https://one-space-smoky.vercel.app";
+export default function Signup(){const [name,setName]=useState(""),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[error,setError]=useState(""),[sent,setSent]=useState(false),[busy,setBusy]=useState(false);async function submit(e){e.preventDefault();setBusy(true);setError("");try{const {data,error}=await getSupabase().auth.signUp({email:email.trim().toLowerCase(),password,options:{data:{full_name:name.trim()},emailRedirectTo:SITE+"/auth/callback?next=/auth/verified"}});if(error)throw error;if(data.session){location.href="/dashboard";return;}setSent(true);}catch(e){setError(e.message||"Unable to create your account.");}finally{setBusy(false);}}return <main className="auth-layout"><section className="auth-story"><Link href="/" className="brand brand-inverse"><span className="brand-mark">O</span> ONE SPACE</Link><div className="auth-story-copy"><span className="eyebrow light">ONE PLACE. MORE POSSIBILITIES.</span><h1>Make space for what matters.</h1><p>Your personal life, your work and your connected apps—designed to work together.</p><div className="story-points"><span>✧ Personal & Work</span><span>◈ Connected apps</span><span>⬡ Privacy first</span></div></div><small className="story-foot">ONE SPACE · YOUR DIGITAL HQ</small></section><section className="auth-side"><div className="auth-box"><div className="eyebrow">GET STARTED</div><h2>Create your account</h2><p className="auth-sub">Start building your own organised digital space.</p>{sent?<div className="auth-success"><div className="success-icon">✉</div><h3>Check your inbox</h3><p>We sent a verification link to <b>{email}</b>. Open it to verify your address.</p><p className="tiny-note">The link opens the official ONE SPACE website. If it expires, request a fresh email from sign in.</p><Link className="btn btn-primary btn-block" href="/login">Back to sign in</Link></div>:<form className="auth-form" onSubmit={submit}><label>Full name<input value={name} onChange={e=>setName(e.target.value)} required autoComplete="name"/></label><label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email"/></label><label>Password<input type="password" minLength={8} value={password} onChange={e=>setPassword(e.target.value)} required autoComplete="new-password" placeholder="At least 8 characters"/></label>{error&&<div className="form-error">{error}</div>}<button className="btn btn-primary btn-block" disabled={busy}>{busy?"Creating account…":"Create account"}</button><p className="terms-note">Use a unique password and keep your verification email private.</p></form>}<div className="auth-switch">Already have an account? <Link href="/login">Sign in</Link></div></div><div className="auth-copyright">© 2026 ONE SPACE · Privacy-minded by design</div></section></main>}
