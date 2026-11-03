@@ -173,7 +173,7 @@ export default function Dashboard() {
         {item.icon} <span>{item.label}</span>{item.id === "files" && <b>{items.length}</b>}{item.id === "gallery" && <b>{images}</b>}{item.id === "task" && <b>{openTasks}</b>}
       </button>)}
       <div className="nav-label">PLATFORM</div>
-      <div className="nav-disabled">✧ ONE AI <small>Planned</small></div>
+      <Link className="nav-item" href="/dashboard/connections">◈ <span>ONE CONNECT</span></Link><Link className="nav-item" href="/dashboard/inbox">✉ <span>Unified Inbox</span></Link><div className="nav-disabled">✧ ONE AI <small>Planned</small></div>
       <div className="nav-disabled">⬡ ONE GUARD <small>Planned</small></div>
       <div className="sidebar-bottom"><div className="avatar">{(user?.user_metadata?.full_name || user?.email || "U").slice(0, 1).toUpperCase()}</div>
         <div className="user-meta"><b>{user?.user_metadata?.full_name || "Your account"}</b><small>{user?.email}</small></div><button className="icon-button" onClick={signOut} title="Sign out">↗</button>
