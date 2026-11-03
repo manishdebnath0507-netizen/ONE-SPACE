@@ -1,24 +1,2 @@
-"use client";
-import Link from "next/link";
-import { useState } from "react";
-import { getSupabase } from "@/lib/supabase";
-
-export default function Login() {
-  const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
-  const [error,setError]=useState(""); const [busy,setBusy]=useState(false);
-  async function submit(e) {
-    e.preventDefault(); setBusy(true); setError("");
-    try {
-      const {error}=await getSupabase().auth.signInWithPassword({email,password});
-      if(error) throw error; window.location.href="/dashboard";
-    } catch(err) { setError(err.message || "Unable to sign in."); }
-    finally { setBusy(false); }
-  }
-  return <main className="auth-shell"><Link className="brand" href="/">◈ ONE SPACE</Link><section className="auth-card">
-    <div className="eyebrow">WELCOME BACK</div><h1>Your space is waiting.</h1><p className="muted">Sign in to continue to your Personal Space.</p>
-    <form onSubmit={submit}><label>Email address</label><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" required />
-    <label>Password</label><input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Your password" required />
-    {error && <p className="error">{error}</p>}<button className="primary full" disabled={busy}>{busy?"Signing in…":"Sign in"}</button></form>
-    <p className="auth-foot">New to ONE SPACE? <Link href="/signup">Create an account</Link></p>
-  </section><p className="fineprint">Your files stay private to your account.</p></main>;
-}
+"use client";import Link from "next/link";import {useState} from "react";import {getSupabase} from "@/lib/supabase";const SITE=process.env.NEXT_PUBLIC_SITE_URL||"https://one-space-smoky.vercel.app";
+export default function Login(){const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[error,setError]=useState(""),[sent,setSent]=useState(false),[busy,setBusy]=useState(false);async function submit(e){e.preventDefault();setBusy(true);setError("");try{const {data,error}=await getSupabase().auth.signInWithPassword({email:email.trim().toLowerCase(),password});if(error)throw error;if(!data.user?.email_confirmed_at){await getSupabase().auth.signOut();setError("Please verify your email first. Resend the verification link below.");return;}location.href="/dashboard";}catch(e){const message=e.message||"Unable to sign in.";setError(/confirm|verify/i.test(message)?"Your email address is not confirmed. Use the resend link below.":message);}finally{setBusy(false);}}async function resend(){setBusy(true);setError("");try{const {error}=await getSupabase().auth.resend({type:"signup",email:email.trim().toLowerCase(),options:{emailRedirectTo:SITE+"/auth/callback?next=/auth/verified"}});if(error)throw error;setSent(true);}catch(e){setError(e.message||"Could not resend the email.");}finally{setBusy(false);}}return <main className="auth-layout"><section className="auth-story"><Link href="/" className="brand brand-inverse"><span className="brand-mark">O</span> ONE SPACE</Link><div className="auth-story-copy"><span className="eyebrow light">WELCOME BACK</span><h1>Your world, right where you left it.</h1><p>Pick up where you left off. Everything you need is one sign-in away.</p><div className="story-points"><span>✧ Your Personal Space</span><span>▦ Your Work Space</span><span>⬡ Your security controls</span></div></div><small className="story-foot">ONE SPACE · YOUR DIGITAL HQ</small></section><section className="auth-side"><div className="auth-box"><div className="eyebrow">SIGN IN</div><h2>Welcome back</h2><p className="auth-sub">Sign in to continue to ONE SPACE.</p><form className="auth-form" onSubmit={submit}><label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email"/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required autoComplete="current-password"/></label><div className="forgot-row"><Link href="/forgot-password">Forgot password?</Link></div>{error&&<div className="form-error">{error}</div>}{sent&&<div className="form-success">A fresh verification email has been sent. Check your inbox.</div>}<button className="btn btn-primary btn-block" disabled={busy}>{busy?"Signing in…":"Sign in"}</button></form>{(/verify|verified|confirm/i.test(error))&&<button className="resend-link" onClick={resend} disabled={busy}>Resend verification email</button>}<div className="auth-switch">New to ONE SPACE? <Link href="/signup">Create an account</Link></div></div><div className="auth-copyright">© 2026 ONE SPACE · Privacy-minded by design</div></section></main>}
