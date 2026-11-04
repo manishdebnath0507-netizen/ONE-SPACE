@@ -80,6 +80,7 @@ export default function VaultPage() {
   const count = type => files.filter(f => f.vault_type === type).length;
 
   function switchVault(id) {
+    if (id !== "private" && isUnlocked) { setIsUnlocked(false); setPassphrase(""); if (preview?.url) URL.revokeObjectURL(preview.url); setPreview(null); }
     setActive(id); setFolder("All files"); setCategory("All categories"); setFavoriteOnly(false); setQuery("");
     if (id === "private" && !isUnlocked) setNotice("Private Vault is locked. Enter your passphrase to open it.");
     else setNotice("");
@@ -110,6 +111,7 @@ export default function VaultPage() {
   }
 
   function lockVault() {
+    if (preview?.url) URL.revokeObjectURL(preview.url);
     setIsUnlocked(false); setPassphrase(""); setPreview(null);
     setNotice("Private Vault locked. Your encrypted files remain encrypted.");
   }
@@ -119,9 +121,11 @@ export default function VaultPage() {
     let timer;
     const reset = () => { window.clearTimeout(timer); timer = window.setTimeout(() => lockVault(), 5 * 60 * 1000); };
     const events = ["pointerdown", "keydown", "mousemove", "touchstart"];
+    const onVisibility = () => { if (document.visibilityState === "hidden") lockVault(); };
     events.forEach(name => window.addEventListener(name, reset, { passive: true }));
+    document.addEventListener("visibilitychange", onVisibility);
     reset();
-    return () => { window.clearTimeout(timer); events.forEach(name => window.removeEventListener(name, reset)); };
+    return () => { window.clearTimeout(timer); events.forEach(name => window.removeEventListener(name, reset)); document.removeEventListener("visibilitychange", onVisibility); };
   }, [isUnlocked, active]);
 
   async function uploadFiles(event) {
