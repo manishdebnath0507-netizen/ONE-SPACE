@@ -114,6 +114,16 @@ export default function VaultPage() {
     setNotice("Private Vault locked. Your encrypted files remain encrypted.");
   }
 
+  useEffect(() => {
+    if (!isUnlocked || active !== "private") return;
+    let timer;
+    const reset = () => { window.clearTimeout(timer); timer = window.setTimeout(() => lockVault(), 5 * 60 * 1000); };
+    const events = ["pointerdown", "keydown", "mousemove", "touchstart"];
+    events.forEach(name => window.addEventListener(name, reset, { passive: true }));
+    reset();
+    return () => { window.clearTimeout(timer); events.forEach(name => window.removeEventListener(name, reset)); };
+  }, [isUnlocked, active]);
+
   async function uploadFiles(event) {
     const selected = Array.from(event.target.files || []);
     event.target.value = "";
