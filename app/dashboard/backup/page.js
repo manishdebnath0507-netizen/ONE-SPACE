@@ -55,10 +55,20 @@ export default function BackupPage(){
    for(const table of order){
     const rows=payload.records[table];
     if(!Array.isArray(rows)||rows.length===0){restored[table]=0;continue;}
-    const safe=rows.slice(0,5000).map(row=>{
+    if(rows.length>5000)throw new Error("The "+table+" section has more than 5,000 records. Split the backup before restoring.");
+    let safe=rows.map(row=>{
      const clean={};for(const key of allowed[table])if(Object.prototype.hasOwnProperty.call(row,key))clean[key]=row[key];
      clean.user_id=user.id;return clean;
     }).filter(row=>table==="vault_settings"?(row.verification_salt&&row.verification_iv&&row.verification_ciphertext):row.id);
+    if(table==="user_files"||table==="vault_files"){
+     safe=safe.filter(row=>typeof row.storage_path==="string"&&row.storage_path.split("/")[0]===user.id);
+    }
+    if(table==="vault_folders"&&safe.length){
+     const {data:existing,error:lookupError}=await sb.from(table).select("vault_type,name").eq("user_id",user.id);
+     if(lookupError)throw new Error("Could not check existing folders: "+lookupError.message);
+     const seen=new Set((existing||[]).map(x=>x.vault_type+"::"+x.name));
+     safe=safe.filter(row=>{const key=row.vault_type+"::"+row.name;if(seen.has(key))return false;seen.add(key);return true;});
+    }
     if(!safe.length){restored[table]=0;continue;}
     const conflict=table==="vault_settings"?"user_id":"id";
     const {error}=await sb.from(table).upsert(safe,{onConflict:conflict,ignoreDuplicates:true});
