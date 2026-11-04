@@ -62,6 +62,12 @@ export default function BackupPage(){
     }).filter(row=>table==="vault_settings"?(row.verification_salt&&row.verification_iv&&row.verification_ciphertext):row.id);
     if(table==="user_files"||table==="vault_files"){
      safe=safe.filter(row=>typeof row.storage_path==="string"&&row.storage_path.split("/")[0]===user.id);
+     if(safe.length){
+      const {data:existing,error:lookupError}=await sb.from(table).select("storage_path").eq("user_id",user.id);
+      if(lookupError)throw new Error("Could not check existing file records: "+lookupError.message);
+      const paths=new Set((existing||[]).map(x=>x.storage_path));
+      safe=safe.filter(row=>!paths.has(row.storage_path));
+     }
     }
     if(table==="vault_folders"&&safe.length){
      const {data:existing,error:lookupError}=await sb.from(table).select("vault_type,name").eq("user_id",user.id);
