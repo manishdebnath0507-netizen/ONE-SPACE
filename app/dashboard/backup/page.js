@@ -2,7 +2,7 @@
 import {useState} from "react";
 import Link from "next/link";
 import {getSupabase} from "@/lib/supabase";
-const tables=["personal_entries","personal_contacts","personal_transactions","personal_subscriptions","personal_memories","user_files","vault_files"];
+const tables=["personal_entries","personal_contacts","personal_transactions","personal_subscriptions","personal_memories","personal_password_vault","user_files","vault_files"];
 export default function BackupPage(){
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  async function exportBackup(){setBusy(true);setNotice("");try{const sb=getSupabase(),{data:{user}}=await sb.auth.getUser();if(!user)throw new Error("Please sign in again.");const results=await Promise.all(tables.map(async table=>{const {data,error}=await sb.from(table).select("*").eq("user_id",user.id);if(error)throw new Error(table+": "+error.message);return [table,data||[]];}));const payload={product:"ONE SPACE",backup_version:1,created_at:new Date().toISOString(),account:user.email||null,records:Object.fromEntries(results),file_notice:"This export contains file metadata and storage paths, not the actual contents of files in Personal Library or Vaults. Download those files separately from their respective pages."};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="one-space-personal-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);setNotice("Your personal records backup has been downloaded.");}catch(e){setNotice(e.message||"Backup could not be created.");}finally{setBusy(false);}}
