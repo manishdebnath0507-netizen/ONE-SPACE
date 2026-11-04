@@ -32,7 +32,8 @@ function categoryFor(file) {
 export default function VaultPage() {
   const sb = getSupabase();
   const [user, setUser] = useState(null);
-  const [files, setFiles] = useState([]);\n  const [savedFolders, setSavedFolders] = useState([]);
+  const [files, setFiles] = useState([]);
+  const [savedFolders, setSavedFolders] = useState([]);
   const [settings, setSettings] = useState(null);
   const [active, setActive] = useState("important");
   const [folder, setFolder] = useState("All files");
@@ -51,13 +52,15 @@ export default function VaultPage() {
     const { data: { user: currentUser } } = await sb.auth.getUser();
     if (!currentUser) { window.location.href = "/login"; return; }
     setUser(currentUser);
-    const [{ data, error }, { data: vaultSettings, error: settingsError }] = await Promise.all([
+    const [{ data, error }, { data: vaultSettings, error: settingsError }, { data: folderRows, error: folderError }] = await Promise.all([
       sb.from("vault_files").select("*").order("created_at", { ascending: false }),
-      sb.from("vault_settings").select("*").maybeSingle()
+      sb.from("vault_settings").select("*").maybeSingle(),
+      sb.from("vault_folders").select("*").order("name")
     ]);
     if (error) setNotice("Could not load vault files: " + error.message);
     else setFiles(data || []);
     if (!settingsError) setSettings(vaultSettings || null);
+    if (!folderError) setSavedFolders(folderRows || []);
     setLoading(false);
   }
   useEffect(() => { load(); }, []);
@@ -198,6 +201,9 @@ export default function VaultPage() {
     if (!name || !name.trim()) return;
     const clean = name.trim().slice(0, 40);
     if (folders.includes(clean)) { setNotice("That folder already exists."); return; }
+    const { error } = await sb.from("vault_folders").insert({ user_id: user.id, vault_type: active, name: clean });
+    if (error) { setNotice(error.message); return; }
+    setSavedFolders(current => [...current, { user_id: user.id, vault_type: active, name: clean }]);
     setFolder(clean); setNotice("Folder created. Add files while this folder is selected.");
   }
 
