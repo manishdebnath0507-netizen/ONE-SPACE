@@ -32,7 +32,7 @@ function categoryFor(file) {
 export default function VaultPage() {
   const sb = getSupabase();
   const [user, setUser] = useState(null);
-  const [files, setFiles] = useState([]);
+  const [files, setFiles] = useState([]);\n  const [savedFolders, setSavedFolders] = useState([]);
   const [settings, setSettings] = useState(null);
   const [active, setActive] = useState("important");
   const [folder, setFolder] = useState("All files");
@@ -63,7 +63,7 @@ export default function VaultPage() {
   useEffect(() => { load(); }, []);
 
   const activeFiles = files.filter(file => file.vault_type === active);
-  const folders = useMemo(() => [DEFAULT_FOLDER, ...Array.from(new Set(activeFiles.map(f => f.folder_name || DEFAULT_FOLDER).filter(f => f !== DEFAULT_FOLDER))).sort()], [activeFiles]);
+  const folders = useMemo(() => [DEFAULT_FOLDER, ...Array.from(new Set([...savedFolders.filter(f => f.vault_type === active).map(f => f.name), ...activeFiles.map(f => f.folder_name || DEFAULT_FOLDER)].filter(f => f !== DEFAULT_FOLDER))).sort()], [activeFiles, savedFolders, active]);
   const visibleFiles = useMemo(() => {
     let list = activeFiles.filter(file => (folder === "All files" || (file.folder_name || DEFAULT_FOLDER) === folder)
       && (category === "All categories" || (file.category || "Other") === category)
@@ -225,10 +225,14 @@ export default function VaultPage() {
       const key = await deriveKey(passphrase, salt);
       const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, original);
       const replacement = new Blob([encrypted], { type: "application/octet-stream" });
-      const { error: uploadError } = await sb.storage.from(BUCKET).update(file.storage_path, replacement, { contentType: "application/octet-stream", upsert: true });
+      const newPath = user.id + "/private/" + crypto.randomUUID() + "-" + safeName(file.name);
+      const { error: uploadError } = await sb.storage.from(BUCKET).upload(newPath, replacement, { contentType: "application/octet-stream" });
       if (uploadError) throw uploadError;
-      await updateFile(file, { is_encrypted: true, encryption_salt: b64(salt), encryption_iv: b64(iv), original_mime_type: file.original_mime_type || file.mime_type, mime_type: "application/octet-stream", size_bytes: replacement.size });
-      setNotice("Existing file encrypted. Download it once to verify before deleting any local copy.");
+      const { error: rowError } = await sb.from("vault_files").update({ storage_path: newPath, is_encrypted: true, encryption_salt: b64(salt), encryption_iv: b64(iv), original_mime_type: file.original_mime_type || file.mime_type, mime_type: "application/octet-stream", size_bytes: replacement.size, updated_at: new Date().toISOString() }).eq("id", file.id);
+      if (rowError) { await sb.storage.from(BUCKET).remove([newPath]); throw rowError; }
+      await sb.storage.from(BUCKET).remove([file.storage_path]);
+      setFiles(current => current.map(item => item.id === file.id ? { ...item, storage_path: newPath, is_encrypted: true, encryption_salt: b64(salt), encryption_iv: b64(iv), original_mime_type: file.original_mime_type || file.mime_type, mime_type: "application/octet-stream", size_bytes: replacement.size } : item));
+      setNotice("Existing file encrypted. Download it once to verify the encrypted copy.");
     } catch (err) { setNotice(err.message || "Could not encrypt this file."); }
     finally { setBusy(false); }
   }
@@ -295,7 +299,7 @@ export default function VaultPage() {
             <div className="vault-file-actions">
               <button onClick={() => previewFile(file)} disabled={busy}>Preview</button><button onClick={() => downloadFile(file)} disabled={busy}>Download</button>
               <button title="Change folder" onClick={() => { const next = window.prompt("Move to folder:", file.folder_name || DEFAULT_FOLDER); if (next && next.trim()) updateFile(file, { folder_name: next.trim().slice(0, 40) }); }}>Move</button>
-              <button title="Change category" onClick={() => { const next = window.prompt("Category: " + CATEGORIES.join(", "), file.category || "Other"); if (next && CATEGORIES.includes(next)) updateFile(file, { category: next }); }}>Tag</button>
+              <button title="Rename file" onClick={() => { const next = window.prompt("New file name:", file.name); if (next && next.trim()) updateFile(file, { name: next.trim().slice(0, 180) }); }}>Rename</button><button title="Change category" onClick={() => { const next = window.prompt("Category: " + CATEGORIES.join(", "), file.category || "Other"); if (next && CATEGORIES.includes(next)) updateFile(file, { category: next }); }}>Tag</button>
               {!file.is_encrypted && active === "private" && <button className="vault-secure-action" onClick={() => secureLegacyFile(file)} disabled={busy}>Encrypt</button>}
               <button className="vault-delete" onClick={() => deleteFile(file)} disabled={busy}>Delete</button>
             </div>
