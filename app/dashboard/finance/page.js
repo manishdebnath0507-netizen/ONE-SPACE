@@ -3,7 +3,7 @@ import {useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import {getSupabase} from "@/lib/supabase";
 
-const money=(n,c="INR")=>new Intl.NumberFormat(undefined,{style:"currency",currency:c,maximumFractionDigits:2}).format(Number(n||0));
+const money=(n,c="INR")=>{try{return new Intl.NumberFormat(undefined,{style:"currency",currency:c,maximumFractionDigits:2}).format(Number(n||0));}catch{return Number(n||0).toFixed(2)+" "+c;}};
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const blankTx={entry_type:"expense",amount:"",currency:"INR",category:"General",description:"",occurred_on:today(),payment_method:""};
 const blankSub={name:"",amount:"",currency:"INR",billing_cycle:"monthly",next_billing_date:today(),category:"General",status:"active",website_url:"",notes:""};
