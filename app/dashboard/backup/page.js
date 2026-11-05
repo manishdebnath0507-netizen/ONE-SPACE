@@ -118,7 +118,7 @@ export default function BackupPage(){
     let safe=rows.filter(row=>row&&typeof row==="object"&&!Array.isArray(row)).map(row=>{
      const clean={};for(const key of allowed[table])if(Object.prototype.hasOwnProperty.call(row,key))clean[key]=row[key];
      clean.user_id=user.id;return clean;
-    }).filter(row=>table==="vault_settings"?(row.verification_salt&&row.verification_iv&&row.verification_ciphertext):row.id);
+    }).filter(row=>(table==="vault_settings"||table==="personal_notification_settings")?row.user_id:(!!row.id));
     const uniqueRows=new Map();
     for(const row of safe){const key=table==="vault_settings"||table==="personal_notification_settings"?row.user_id:row.id;if(!uniqueRows.has(key))uniqueRows.set(key,row);}
     safe=[...uniqueRows.values()];
@@ -189,7 +189,7 @@ export default function BackupPage(){
   <section className="panel-card">
    <div className="panel-head"><div><h3>Complete personal backup</h3><p>One JSON file containing your records and the actual contents of your uploaded files.</p></div><span className="tag tag-active">BACKUP V4</span></div>
    <div className="entry-list">
-    {["Tasks, notes and reminders","Contacts, income, expenses and subscriptions","Digital memories and encrypted password records","Private Vault settings and folder structure","Personal Library photos and documents","Important Documents and encrypted Private Vault files"].map(x=><div className="entry-row" key={x}><span className="metric-icon green">✓</span><div className="entry-text"><b>{x}</b><small>Included when the source file is available</small></div></div>)}
+    {["Tasks, notes and reminders","Contacts, income, expenses and subscriptions","Digital memories and encrypted password records","Notification preferences, Private Vault settings and folder structure","Personal Library photos and documents","Important Documents and encrypted Private Vault files"].map(x=><div className="entry-row" key={x}><span className="metric-icon green">✓</span><div className="entry-text"><b>{x}</b><small>Included when the source file is available</small></div></div>)}
    </div>
    <button className="btn btn-primary" onClick={exportBackup} disabled={busy} style={{marginTop:18}}>{busy?"Preparing complete backup…":"↓ Download complete personal backup"}</button>
    <div className="info-note" style={{marginTop:14}}><p>Each file can be up to 50 MB. The combined file-content limit is 150 MB per backup. The export stops if any stored file cannot be read, so it will not silently create an incomplete backup.</p></div>
