@@ -162,7 +162,7 @@ export default function BackupPage(){
      safe=safe.filter(row=>{const key=row.vault_type+"::"+row.name;if(seen.has(key))return false;seen.add(key);return true;});
     }
     if(!safe.length){restored[table]=0;continue;}
-    const conflict=table==="vault_settings"?"user_id":"id";
+    const conflict=(table==="vault_settings"||table==="personal_notification_settings")?"user_id":"id";
     const {error}=await sb.from(table).upsert(safe,{onConflict:conflict,ignoreDuplicates:true});
     if(error)throw new Error("Restore stopped at "+table+": "+error.message);
     restored[table]=safe.length;
