@@ -13,6 +13,18 @@ self.addEventListener("fetch",event=>{
  if(url.origin!==self.location.origin)return;
  if(url.pathname.startsWith("/rest/")||url.pathname.startsWith("/auth/")||url.pathname.startsWith("/storage/")||url.pathname.startsWith("/api/"))return;
  if(request.mode==="navigate"){
+  if(url.pathname==="/dashboard/offline"){
+   event.respondWith(fetch(request).then(async response=>{
+    if(response&&response.ok){const copy=response.clone();await caches.open(CACHE_NAME).then(cache=>cache.put("/dashboard/offline",copy));}
+    return response;
+   }).catch(async()=>{
+    const cached=await caches.match("/dashboard/offline");
+    if(cached)return cached;
+    const fallback=await caches.match("/offline");
+    return fallback||new Response("Open Offline Access once while connected, then prepare an encrypted local copy.",{status:503,headers:{"Content-Type":"text/plain"}});
+   }));
+   return;
+  }
   event.respondWith(fetch(request).catch(async()=>{
    const cached=await caches.match("/offline");
    return cached||new Response("You are offline. Reconnect to use ONE SPACE.",{status:503,headers:{"Content-Type":"text/plain"}});
