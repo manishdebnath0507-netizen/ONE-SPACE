@@ -1,3 +1,6 @@
+create extension if not exists pg_cron with schema pg_catalog;
+create extension if not exists pg_net;
+
 -- Run after adding the Vault secret one_space_service_role_key.
 -- one_space_project_url is already stored in Supabase Vault.
 -- This checks reminders every 5 minutes and sends only to registered devices.
