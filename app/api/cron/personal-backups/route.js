@@ -11,7 +11,7 @@ const TABLES = [
 ];
 const BUCKETS = { user_files:"personal-files", vault_files:"personal-vault" };
 const MAX_FILE = 50 * 1024 * 1024;
-const MAX_TOTAL = 150 * 1024 * 1024;
+const MAX_TOTAL = 30 * 1024 * 1024;
 
 function nextRun(frequency, from = new Date()) {
   const d = new Date(from);
