@@ -3,7 +3,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {getSupabase} from "@/lib/supabase";
 
-const defaults={browser_alerts_enabled:false,overdue_alerts_enabled:true,upcoming_alerts_enabled:true,quiet_hours_enabled:false,quiet_start:"22:00:00",quiet_end:"07:00:00"};
+const defaults={browser_alerts_enabled:false,overdue_alerts_enabled:true,upcoming_alerts_enabled:true,quiet_hours_enabled:false,quiet_start:"22:00:00",quiet_end:"07:00:00",timezone:"Asia/Kolkata"};
 function inQuietHours(settings,now=new Date()){
  if(!settings.quiet_hours_enabled)return false;
  const minutes=now.getHours()*60+now.getMinutes();
@@ -57,7 +57,7 @@ export default function NotificationsPage(){
   try{
    const {data:{user},error:userError}=await sb.auth.getUser();
    if(userError||!user)throw new Error("Please sign in again.");
-   const {error}=await sb.from("personal_notification_settings").upsert({user_id:user.id,...next,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+   const {error}=await sb.from("personal_notification_settings").upsert({user_id:user.id,...next,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Kolkata",updated_at:new Date().toISOString()},{onConflict:"user_id"});
    if(error)throw error;
    setNotice("Notification preferences saved.");
   }catch(error){
