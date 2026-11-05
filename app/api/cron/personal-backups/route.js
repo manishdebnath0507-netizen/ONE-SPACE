@@ -68,7 +68,7 @@ export async function GET(request) {
           const bytes = Buffer.from(await data.arrayBuffer());
           files.push({
             table:item.table, record_id:item.row.id, name:item.row.name,
-            mime_type:item.row.mime_type || "application/octet-stream",
+            mime_type:item.row.original_mime_type || item.row.mime_type || "application/octet-stream",
             size_bytes:bytes.byteLength, sha256:sha256(bytes), content_base64:bytes.toString("base64")
           });
         }
