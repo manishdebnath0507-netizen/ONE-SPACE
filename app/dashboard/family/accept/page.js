@@ -1,0 +1,6 @@
+"use client";
+import {useEffect,useState} from "react";
+import Link from "next/link";
+import {useSearchParams} from "next/navigation";
+import {getSupabase} from "@/lib/supabase";
+export default function AcceptFamily(){const params=useSearchParams(),[state,setState]=useState("Checking your invitation…"),[busy,setBusy]=useState(false);const sb=getSupabase();useEffect(()=>{(async()=>{const {data:{user}}=await sb.auth.getUser();if(!user){setState("Please sign in using the email address that received this invitation, then reopen this link.");return;}const t=params.get("token");if(!t){setState("This invitation link is incomplete.");return;}setBusy(true);const {error}=await sb.rpc("accept_family_invite",{p_token:t});setBusy(false);setState(error?"Could not accept invitation: "+error.message:"Family invitation accepted. The owner can now configure your sharing permissions.");})();},[params]);return <main className="page-content"><section className="panel-card"><div className="eyebrow">ONE SPACE · FAMILY SHARING</div><h2>Family invitation</h2><p>{busy?"Verifying…":state}</p><Link className="text-action" href="/dashboard/family">Open Family Sharing</Link></section></main>;}
