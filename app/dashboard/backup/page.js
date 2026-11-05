@@ -2,6 +2,7 @@
 import {useRef,useState} from "react";
 import Link from "next/link";
 import {getSupabase} from "@/lib/supabase";
+import ScheduledBackupPanel from "./ScheduledBackupPanel";
 
 const tables=[
   "personal_entries","personal_contacts","personal_transactions","personal_subscriptions",
@@ -186,6 +187,7 @@ export default function BackupPage(){
  return <div className="page-content">
   <div className="content-heading"><div><div className="eyebrow">PERSONAL SPACE · DATA CONTROL</div><h2>Backup & recovery</h2><p>Protect your personal records, photos and documents with a complete downloadable backup.</p></div><Link href="/dashboard" className="text-action">← Personal Space</Link></div>
   {notice&&<div className="toast-note">{notice}<button onClick={()=>setNotice("")}>×</button></div>}
+  <ScheduledBackupPanel />
   <section className="panel-card">
    <div className="panel-head"><div><h3>Complete personal backup</h3><p>One JSON file containing your records and the actual contents of your uploaded files.</p></div><span className="tag tag-active">BACKUP V4</span></div>
    <div className="entry-list">
