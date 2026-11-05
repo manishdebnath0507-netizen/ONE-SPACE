@@ -45,7 +45,8 @@ export default function NotificationsPage(){
  useEffect(()=>{
   notified.current=loadSent();
   load();
-  if("Notification"in window)setPermission(Notification.permission);\n  if("serviceWorker"in navigator&&"PushManager"in window){navigator.serviceWorker.ready.then(reg=>reg.pushManager.getSubscription()).then(sub=>setPushEnabled(!!sub)).catch(()=>{});}
+  if("Notification"in window)setPermission(Notification.permission);
+  if("serviceWorker"in navigator&&"PushManager"in window){navigator.serviceWorker.ready.then(reg=>reg.pushManager.getSubscription()).then(sub=>setPushEnabled(!!sub)).catch(()=>{});}
   const refresh=()=>{if(document.visibilityState==="visible")load();};
   document.addEventListener("visibilitychange",refresh);
   const timer=window.setInterval(()=>{if(document.visibilityState==="visible")load();},60000);
