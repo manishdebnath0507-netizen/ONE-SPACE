@@ -74,11 +74,11 @@ export default function NotificationsPage(){
    for(const item of eligible){
     const key=item.id+":"+item.due_at;
     if(notified.current.has(key))continue;
-    rememberSent(key);
     const isLate=new Date(item.due_at).getTime()<now.getTime();
     try{
      const n=new Notification(isLate?"ONE SPACE · Overdue reminder":"ONE SPACE · Upcoming reminder",{body:item.title||"You have a reminder due.",tag:"one-space-"+key});
      n.onclick=()=>{window.focus();window.location.href="/dashboard/calendar";n.close();};
+     rememberSent(key);
     }catch{}
    }
   };
