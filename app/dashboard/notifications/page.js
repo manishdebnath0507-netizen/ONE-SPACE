@@ -15,6 +15,21 @@ function inQuietHours(settings,now=new Date()){
 export default function NotificationsPage(){
  const [items,setItems]=useState([]),[settings,setSettings]=useState(defaults),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[permission,setPermission]=useState("default");
  const notified=useRef(new Set()),sb=getSupabase();
+ const sentKey="one-space-notification-history-v1";
+ function loadSent(){
+  try{
+   const saved=JSON.parse(window.localStorage.getItem(sentKey)||"[]");
+   const cutoff=Date.now()-7*24*60*60*1000;
+   return new Set(saved.filter(x=>x&&typeof x.key==="string"&&Number(x.time)>=cutoff).map(x=>x.key));
+  }catch{return new Set();}
+ }
+ function rememberSent(key){
+  notified.current.add(key);
+  try{
+   const entries=[...notified.current].map(value=>({key:value,time:Date.now()}));
+   window.localStorage.setItem(sentKey,JSON.stringify(entries.slice(-300)));
+  }catch{}
+ }
  const load=useCallback(async()=>{
   const {data:{user},error:userError}=await sb.auth.getUser();
   if(userError||!user){window.location.href="/login";return;}
@@ -27,13 +42,27 @@ export default function NotificationsPage(){
   else if(preferences.data)setSettings({...defaults,...preferences.data});
   setLoading(false);
  },[sb]);
- useEffect(()=>{load();if("Notification"in window)setPermission(Notification.permission);},[load]);
+ useEffect(()=>{
+  notified.current=loadSent();
+  load();
+  if("Notification"in window)setPermission(Notification.permission);
+  const refresh=()=>{if(document.visibilityState==="visible")load();};
+  document.addEventListener("visibilitychange",refresh);
+  const timer=window.setInterval(()=>{if(document.visibilityState==="visible")load();},60000);
+  return()=>{document.removeEventListener("visibilitychange",refresh);window.clearInterval(timer);};
+ },[load]);
  const save=async patch=>{
-  const next={...settings,...patch};setSettings(next);setBusy(true);setNotice("");
-  const {data:{user}}=await sb.auth.getUser();
-  if(!user){setBusy(false);setNotice("Please sign in again.");return;}
-  const {error}=await sb.from("personal_notification_settings").upsert({user_id:user.id,...next,updated_at:new Date().toISOString()},{onConflict:"user_id"});
-  setBusy(false);setNotice(error?"Could not save preferences: "+error.message:"Notification preferences saved.");
+  const previous=settings,next={...settings,...patch};setSettings(next);setBusy(true);setNotice("");
+  try{
+   const {data:{user},error:userError}=await sb.auth.getUser();
+   if(userError||!user)throw new Error("Please sign in again.");
+   const {error}=await sb.from("personal_notification_settings").upsert({user_id:user.id,...next,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+   if(error)throw error;
+   setNotice("Notification preferences saved.");
+  }catch(error){
+   setSettings(previous);
+   setNotice("Could not save preferences: "+(error.message||"Please try again."));
+  }finally{setBusy(false);}
  };
  const quiet=inQuietHours(settings);
  useEffect(()=>{
@@ -45,7 +74,7 @@ export default function NotificationsPage(){
    for(const item of eligible){
     const key=item.id+":"+item.due_at;
     if(notified.current.has(key))continue;
-    notified.current.add(key);
+    rememberSent(key);
     const isLate=new Date(item.due_at).getTime()<now.getTime();
     try{
      const n=new Notification(isLate?"ONE SPACE · Overdue reminder":"ONE SPACE · Upcoming reminder",{body:item.title||"You have a reminder due.",tag:"one-space-"+key});
@@ -56,11 +85,20 @@ export default function NotificationsPage(){
   check();const timer=window.setInterval(check,60000);
   return()=>window.clearInterval(timer);
  },[items,settings,permission]);
+ function sendTestNotification(){
+  if(!("Notification"in window)){setNotice("This browser does not support notifications.");return;}
+  if(Notification.permission!=="granted"){setNotice("Allow browser notifications first.");return;}
+  try{
+   const n=new Notification("ONE SPACE · Test notification",{body:"Browser notifications are working on this device.",tag:"one-space-test"});
+   n.onclick=()=>{window.focus();n.close();};
+   setNotice("Test notification sent.");
+  }catch(error){setNotice("Could not send test notification: "+(error.message||""));}
+ }
  async function enableBrowser(){
   if(!("Notification"in window)){setNotice("This browser does not support notifications.");return;}
   const result=await Notification.requestPermission();setPermission(result);
   if(result==="granted")await save({browser_alerts_enabled:true});
-  else setNotice(result==="denied"?"Notifications are blocked in browser settings.":"Notification permission was not granted.");
+  else setNotice(result==="denied"?"Notifications are blocked. Open your browser site permissions, allow notifications for ONE SPACE, then reload this page.":"Notification permission was not granted.");
  }
  async function done(item){
   const {data:{user}}=await sb.auth.getUser();if(!user)return;
@@ -73,7 +111,10 @@ export default function NotificationsPage(){
   <div className="content-heading"><div><div className="eyebrow">PERSONAL SPACE · ALERTS</div><h2>Notifications & reminders</h2><p>Choose which reminders ONE SPACE can alert you about.</p></div><Link href="/dashboard" className="text-action">← Personal Space</Link></div>
   {notice&&<div className="toast-note">{notice}<button onClick={()=>setNotice("")}>×</button></div>}
   <section className="panel-card">
-   <div className="panel-head"><div><h3>Browser alerts</h3><p>Browser permission: {permission==="granted"?"Allowed":permission==="denied"?"Blocked":"Not requested"}</p></div><button className="btn btn-primary" onClick={enableBrowser} disabled={busy||permission==="denied"||settings.browser_alerts_enabled}>{settings.browser_alerts_enabled?"Alerts enabled":"Enable browser alerts"}</button></div>
+   <div className="panel-head"><div><h3>Browser alerts</h3><p>Browser permission: {permission==="granted"?"Allowed":permission==="denied"?"Blocked":"Not requested"}</p></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+    <button className="btn btn-primary" onClick={enableBrowser} disabled={busy||permission==="denied"||settings.browser_alerts_enabled}>{settings.browser_alerts_enabled?"Alerts enabled":"Enable browser alerts"}</button>
+    {settings.browser_alerts_enabled&&permission==="granted"&&<button className="btn btn-secondary" onClick={sendTestNotification}>Send test alert</button>}
+   </div></div>
    <div className="entry-list">
     <label className="entry-row"><div className="entry-text"><b>Overdue reminders</b><small>Alert when a reminder has passed its due time</small></div><input type="checkbox" checked={settings.overdue_alerts_enabled} onChange={e=>save({overdue_alerts_enabled:e.target.checked})} disabled={busy}/></label>
     <label className="entry-row"><div className="entry-text"><b>Upcoming reminders</b><small>Alert up to one hour before the due time</small></div><input type="checkbox" checked={settings.upcoming_alerts_enabled} onChange={e=>save({upcoming_alerts_enabled:e.target.checked})} disabled={busy}/></label>
@@ -87,7 +128,7 @@ export default function NotificationsPage(){
     <label className="settings-form">End time<input type="time" value={(settings.quiet_end||"07:00").slice(0,5)} onChange={e=>save({quiet_end:e.target.value+":00"})} disabled={busy}/></label>
    </div>
    <button className="btn btn-secondary" style={{marginTop:12}} onClick={()=>save({browser_alerts_enabled:false})} disabled={busy||!settings.browser_alerts_enabled}>Pause browser alerts</button>
-   <div className="info-note" style={{marginTop:14}}><p>Alerts are checked while this page remains open in your browser. Quiet hours and preferences are saved to your ONE SPACE account. Alerts will not run while the browser or website is closed; background push delivery will be added later with the push-service setup.</p></div>
+   <div className="info-note" style={{marginTop:14}}><p>Alerts are checked while ONE SPACE is open in this browser. Reminder lists refresh every minute and when you return to this tab. Recently sent alerts are remembered on this device to reduce repeat pop-ups. Quiet hours use your device's local time. Alerts do not run when the browser is fully closed; background push delivery needs a later push-service setup.</p></div>
   </section>
   {loading?<div className="empty-state">Loading reminders…</div>:<>{list("Overdue",overdue,"You are all caught up. No overdue items.")}{list("Due within 24 hours",soon,"Nothing is due in the next 24 hours.")}{list("Coming up later",later,"No later reminders scheduled.")}</>}
  </div>;
