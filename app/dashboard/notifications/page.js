@@ -13,7 +13,7 @@ function inQuietHours(settings,now=new Date()){
  return start<end?minutes>=start&&minutes<end:minutes>=start||minutes<end;
 }
 export default function NotificationsPage(){
- const [items,setItems]=useState([]),[settings,setSettings]=useState(defaults),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[permission,setPermission]=useState("default");
+ const [items,setItems]=useState([]),[settings,setSettings]=useState(defaults),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[permission,setPermission]=useState("default"),[pushEnabled,setPushEnabled]=useState(false);
  const notified=useRef(new Set()),sb=getSupabase();
  const sentKey="one-space-notification-history-v1";
  function loadSent(){
@@ -45,7 +45,7 @@ export default function NotificationsPage(){
  useEffect(()=>{
   notified.current=loadSent();
   load();
-  if("Notification"in window)setPermission(Notification.permission);
+  if("Notification"in window)setPermission(Notification.permission);\n  if("serviceWorker"in navigator&&"PushManager"in window){navigator.serviceWorker.ready.then(reg=>reg.pushManager.getSubscription()).then(sub=>setPushEnabled(!!sub)).catch(()=>{});}
   const refresh=()=>{if(document.visibilityState==="visible")load();};
   document.addEventListener("visibilitychange",refresh);
   const timer=window.setInterval(()=>{if(document.visibilityState==="visible")load();},60000);
@@ -99,6 +99,26 @@ export default function NotificationsPage(){
   const result=await Notification.requestPermission();setPermission(result);
   if(result==="granted")await save({browser_alerts_enabled:true});
   else setNotice(result==="denied"?"Notifications are blocked. Open your browser site permissions, allow notifications for ONE SPACE, then reload this page.":"Notification permission was not granted.");
+ }
+ function decodeVapidKey(value){const padding="=".repeat((4-value.length%4)%4);const base=(value+padding).replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(base),c=>c.charCodeAt(0));}
+ async function enableBackgroundPush(){
+  const publicKey=process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  if(!publicKey){setNotice("Background push is not configured yet. A VAPID public key must be added to the Vercel environment variables first.");return;}
+  if(!("serviceWorker"in navigator)||!("PushManager"in window)){setNotice("This browser does not support background push notifications.");return;}
+  setBusy(true);setNotice("");
+  try{
+   const {data:{user},error:userError}=await sb.auth.getUser();if(userError||!user)throw new Error("Please sign in again.");
+   const registration=await navigator.serviceWorker.ready;
+   const subscription=await registration.pushManager.getSubscription()||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeVapidKey(publicKey)});
+   const data=subscription.toJSON();
+   if(!data.endpoint||!data.keys?.p256dh||!data.keys?.auth)throw new Error("The browser returned an incomplete push subscription.");
+   const {error}=await sb.from("personal_push_subscriptions").upsert({user_id:user.id,endpoint:data.endpoint,p256dh:data.keys.p256dh,auth_key:data.keys.auth,expiration_time:data.expirationTime?new Date(data.expirationTime).toISOString():null},{onConflict:"endpoint"});
+   if(error)throw error;
+   setPushEnabled(true);setNotice("Background push subscription saved. Delivery still needs the secure server-side sender to be configured.");
+  }catch(e){setNotice("Could not enable background push: "+(e.message||""));}finally{setBusy(false);}
+ }
+ async function disableBackgroundPush(){
+  setBusy(true);try{const registration=await navigator.serviceWorker.ready,subscription=await registration.pushManager.getSubscription();if(subscription){const endpoint=subscription.endpoint;await subscription.unsubscribe();const {error}=await sb.from("personal_push_subscriptions").delete().eq("endpoint",endpoint);if(error)throw error;}setPushEnabled(false);setNotice("Background push subscription removed.");}catch(e){setNotice(e.message||"Could not remove subscription.");}finally{setBusy(false);}
  }
  async function done(item){
   const {data:{user}}=await sb.auth.getUser();if(!user)return;
