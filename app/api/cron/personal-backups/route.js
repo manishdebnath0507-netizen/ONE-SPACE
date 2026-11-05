@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const TABLES = [
   "personal_entries","personal_contacts","personal_transactions","personal_subscriptions",
