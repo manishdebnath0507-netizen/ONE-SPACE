@@ -41,3 +41,23 @@ self.addEventListener("fetch",event=>{
   }));
  }
 });
+
+self.addEventListener("push",event=>{
+ let payload={title:"ONE SPACE",body:"You have a new reminder.",url:"/dashboard/notifications"};
+ try{if(event.data){const parsed=event.data.json();payload={...payload,...parsed};}}catch{try{payload.body=event.data.text();}catch{}}
+ event.waitUntil(self.registration.showNotification(payload.title||"ONE SPACE",{
+  body:payload.body||"You have a new reminder.",
+  icon:"/icon.svg",
+  badge:"/icon.svg",
+  tag:payload.tag||"one-space-push",
+  data:{url:payload.url||"/dashboard/notifications"}
+ }));
+});
+self.addEventListener("notificationclick",event=>{
+ event.notification.close();
+ const target=event.notification.data?.url||"/dashboard/notifications";
+ event.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(clients=>{
+  for(const client of clients){if("focus"in client){client.navigate(target);return client.focus();}}
+  return self.clients.openWindow(target);
+ }));
+});
