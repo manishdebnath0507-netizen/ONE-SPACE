@@ -223,7 +223,10 @@ export default function WorkSpace(){
  const workApps=[
   ...(canManage?[{name:"Projects",detail:"Plans, deadlines and delivery",icon:"▦",target:"work-projects"}]:[]),
   {name:"Tasks",detail:"Assignments and progress",icon:"✓",target:"work-tasks"},
-  {name:"Drive",detail:"Shared company files",icon:"▤",target:"work-drive"},
+  {name:"ONE Drive",detail:"Company files and office work",icon:"▤",href:"/dashboard/office?scope=work&workspace_id="+space.id+"&type=doc"},
+  {name:"ONE Docs",detail:"Create and edit documents",icon:"D",href:"/dashboard/office?scope=work&workspace_id="+space.id+"&type=doc"},
+  {name:"ONE Sheets",detail:"Spreadsheets and calculations",icon:"S",href:"/dashboard/office?scope=work&workspace_id="+space.id+"&type=sheet"},
+  {name:"ONE Slides",detail:"Presentations and slides",icon:"P",href:"/dashboard/office?scope=work&workspace_id="+space.id+"&type=slides"},
   {name:"Calendar & Meet",detail:"Meetings and schedules",icon:"◷",target:"work-calendar"},
   {name:"Chat",detail:"Talk with your team",icon:"✉",target:"work-chat"},
   {name:"Performance",detail:"Reviews and goals",icon:"↗",target:"work-performance"},
@@ -249,7 +252,7 @@ export default function WorkSpace(){
    <div className="work-suite-heading"><div><div className="eyebrow">YOUR COMPANY TOOLKIT</div><h2>Work apps</h2><p>One workspace for communication, files and getting work done.</p></div><label className="work-suite-search"><span>⌕</span><input value={workSearch} onChange={e=>setWorkSearch(e.target.value)} placeholder="Search projects, tasks, files, meetings…"/></label></div>
    {matchingSearch.length>0&&<div className="work-search-results">{matchingSearch.map((item,i)=><button key={item.detail+item.title+i} onClick={()=>{setWorkSearch("");jumpToPanel(item.target);}}><span>{item.title}</span><small>{item.detail}</small></button>)}</div>}
    {workSearch.trim().length>1&&matchingSearch.length===0&&<div className="work-search-empty">No matching items found in this workspace.</div>}
-   <div className="work-app-grid">{workApps.map(app=><button className="work-app-tile" key={app.name} onClick={()=>jumpToPanel(app.target)}><span className="work-app-icon">{app.icon}</span><b>{app.name}</b><small>{app.detail}</small></button>)}</div>
+   <div className="work-app-grid">{workApps.map(app=><button className="work-app-tile" key={app.name} onClick={()=>app.href?window.location.assign(app.href):jumpToPanel(app.target)}><span className="work-app-icon">{app.icon}</span><b>{app.name}</b><small>{app.detail}</small></button>)}</div>
   </section>
 
   {section==="ceo"&&isCEO&&<div className="work-portal-section ceo-portal">
