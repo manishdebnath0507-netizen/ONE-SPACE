@@ -50,3 +50,81 @@
 .vault-warning{margin-top:16px;padding:13px 15px;border-radius:10px;background:#fff8ed;border:1px solid #f3e3c7}.vault-warning b{font-size:10px;color:#9c6827}.vault-warning p{font-size:9px;color:#8a775b;margin:4px 0 0;line-height:1.5}
 .vault-preview-backdrop{position:fixed;inset:0;background:#101225c9;z-index:100;display:grid;place-items:center;padding:20px}.vault-preview-modal{width:min(100%,1000px);height:min(90vh,760px);background:#fff;border-radius:13px;overflow:hidden;display:flex;flex-direction:column}.vault-preview-modal>div{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 15px;border-bottom:1px solid #eee}.vault-preview-modal b{font-size:10px}.vault-preview-modal button{border:0;background:none;font-size:22px;color:#777}.vault-preview-modal iframe{width:100%;height:100%;border:0}.vault-preview-modal img{max-width:100%;max-height:calc(90vh - 50px);object-fit:contain;margin:auto}
 @media(max-width:760px){.vault-cards{grid-template-columns:1fr}.vault-security-banner{align-items:flex-start;padding:14px}.vault-security-chip{display:none}.vault-workspace{padding:15px}.vault-workspace-head{align-items:flex-start}.vault-toolbar{align-items:stretch;flex-direction:column}.vault-search{max-width:none}.vault-toolbar-actions{justify-content:space-between}.vault-file-grid{grid-template-columns:1fr}.vault-result-count{margin-left:0}.vault-filters{align-items:stretch}.vault-filters label{flex:1;min-width:calc(50% - 8px)}.vault-filters select{width:100%}}
+
+
+/* ONE SPACE Work Space: role-specific portals */
+.work-portal-page{max-width:1480px}
+.work-portal-top{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:18px}
+.work-portal-top h1{font:800 28px Manrope;letter-spacing:-1px;margin:7px 0 4px}
+.work-portal-top p{font-size:11px;color:var(--muted);margin:0}
+.workspace-switcher{display:flex;flex-direction:column;gap:6px;font-size:9px;font-weight:800;color:#85899a}
+.workspace-switcher select{min-width:180px;border:1px solid #e4e5ee;background:#fff;border-radius:9px;padding:10px;font-size:10px}
+.work-portal-access{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:13px 16px;background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:15px}
+.work-portal-access>div:first-child{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+.work-portal-access small{font-size:8px;letter-spacing:1px;color:#969bad;font-weight:800}
+.work-portal-access b{font:800 11px Manrope;color:#554bc9}
+.work-portal-access span{font-size:10px;color:#777c8e}
+.work-portal-access-note{font-size:9px;color:#8c91a2}
+.work-section-switcher{display:flex;gap:8px;padding:7px;background:#ececf4;border-radius:13px;margin:0 0 20px;max-width:680px}
+.work-section-switcher button{flex:1;min-height:44px;border:0;border-radius:9px;background:transparent;color:#767b8e;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:9px;transition:.18s}
+.work-section-switcher button span{font-size:16px}
+.work-section-switcher button.active{background:#fff;color:#4e45bf;box-shadow:0 4px 12px #28274a12}
+.work-portal-section{animation:portal-in .2s ease}
+@keyframes portal-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.work-portal-hero{min-height:174px;border-radius:17px;padding:25px 29px;display:flex;align-items:center;justify-content:space-between;gap:20px;color:#fff;overflow:hidden;position:relative}
+.work-portal-hero>div:first-child{position:relative;z-index:1}
+.work-portal-hero>div:first-child>span{font-size:8px;font-weight:900;letter-spacing:1.8px;opacity:.8}
+.work-portal-hero h2{font:800 clamp(22px,2.6vw,30px) Manrope;letter-spacing:-1px;margin:9px 0 6px}
+.work-portal-hero p{font-size:11px;color:#ffffffc9;margin:0;max-width:580px;line-height:1.6}
+.work-hero-mark{height:86px;min-width:86px;padding:0 13px;border:1px solid #ffffff40;border-radius:25px;background:#ffffff18;display:grid;place-items:center;font:900 19px Manrope;letter-spacing:1px;box-shadow:inset 0 1px #ffffff30}
+.ceo-hero{background:radial-gradient(circle at 83% 12%,#8478ed 0,transparent 28%),linear-gradient(115deg,#191b35,#393477 68%,#5e54bd)}
+.manager-hero{background:radial-gradient(circle at 83% 12%,#5db2d1 0,transparent 28%),linear-gradient(115deg,#17364c,#236c8d 68%,#398ba8)}
+.employee-monitor-hero{background:radial-gradient(circle at 83% 12%,#7b8ce8 0,transparent 28%),linear-gradient(115deg,#28345f,#4559a2 68%,#6577c4)}
+.employee-hero{background:radial-gradient(circle at 83% 12%,#6fc7a3 0,transparent 28%),linear-gradient(115deg,#174b43,#247e6b 68%,#39a487)}
+.ceo-portal .metric-card{border-top:2px solid #7166df}
+.manager-portal .metric-card{border-top:2px solid #3d91b0}
+.employee-monitor-portal .metric-card{border-top:2px solid #6478c9}
+.employee-portal .metric-card{border-top:2px solid #35a27d}
+.role-summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.role-summary-grid>div{padding:15px 12px;background:#f8f8fc;border:1px solid #eeeef5;border-radius:10px;display:flex;flex-direction:column;gap:4px}
+.role-summary-grid b{font:800 22px Manrope;color:#393d52}
+.role-summary-grid small{font-size:8px;color:#8b90a2;font-weight:800}
+.delivery-bar{height:10px;border-radius:30px;background:#eeeef6;overflow:hidden;margin:22px 0 9px}
+.delivery-bar span{display:block;height:100%;border-radius:30px;background:linear-gradient(90deg,#6558e8,#32ad80);transition:width .25s}
+.delivery-caption{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+.delivery-caption b{font:800 12px Manrope;color:#4f49b9}
+.delivery-caption span{font-size:9px;color:#9297a7}
+.member-admin-row{align-items:flex-start;flex-wrap:wrap}
+.member-admin-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.member-admin-actions select{max-width:180px;border:1px solid #e3e4ec;border-radius:8px;background:#fff;padding:9px;font-size:9px}
+.employee-progress-card{display:flex;gap:12px;padding:14px 0;border-top:1px solid #f0f0f5}
+.employee-avatar{height:38px;width:38px;flex-shrink:0;border-radius:12px;background:#edecff;color:#6258d6;display:grid;place-items:center;font:800 13px Manrope}
+.employee-progress-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}
+.employee-progress-main>b{font-size:11px}
+.employee-progress-main>small{font-size:8px;color:#969bad}
+.employee-progress-main>p{font-size:9px;color:#686e80;margin:5px 0 0;line-height:1.55}
+.employee-progress-stats{display:flex;gap:12px;flex-wrap:wrap;margin-top:5px}
+.employee-progress-stats span{font-size:8px;color:#666d82;background:#f5f5fa;border-radius:20px;padding:5px 8px}
+.employee-blocker{color:#b26b34!important}
+.employee-portal .panel-card{border-radius:15px}
+.employee-portal .task-status{color:#238b6c}
+.work-portal-section .inline-form textarea{flex:1;min-width:180px;border:1px solid #e3e4ec;border-radius:8px;padding:10px;font-size:10px;min-height:42px}
+.work-portal-section .panel-head{align-items:flex-start}
+@media(max-width:760px){
+ .work-portal-top{align-items:flex-start;flex-direction:column}
+ .workspace-switcher,.workspace-switcher select{width:100%}
+ .work-portal-access{align-items:flex-start;flex-direction:column}
+ .work-portal-access>div:first-child{align-items:flex-start;flex-direction:column;gap:5px}
+ .work-section-switcher{max-width:none;gap:4px;padding:5px}
+ .work-section-switcher button{font-size:8px;gap:5px;padding:0 4px}
+ .work-section-switcher button span{font-size:13px}
+ .work-portal-hero{min-height:155px;padding:20px}
+ .work-hero-mark{height:60px;min-width:60px;border-radius:18px;font-size:13px}
+ .work-portal-hero h2{font-size:21px}
+ .member-admin-actions{width:100%;justify-content:flex-start}
+ .member-admin-actions select{max-width:none;flex:1;min-width:120px}
+ .role-summary-grid{gap:6px}
+ .role-summary-grid>div{padding:11px 8px}
+ .role-summary-grid b{font-size:18px}
+ .employee-progress-stats{gap:5px}
+}
