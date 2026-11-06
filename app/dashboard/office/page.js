@@ -30,7 +30,7 @@ export default function OfficePage(){
    setCanManageWorkspace(["owner","admin","manager"].includes(m.role));setCanEdit(true);
   }else{setCanEdit(true);setCanManageWorkspace(false);setWorkspaces([]);}
   setScope(requestedScope);setWorkspace(selectedWorkspace);
-  let q=sb.from("office_files").select("*").eq("app_type",requestedType).order("updated_at",{ascending:false});
+  let q=sb.from("office_files").select("*").order("updated_at",{ascending:false});
   q=requestedScope==="work"?q.eq("workspace_id",selectedWorkspace.id):q.eq("owner_id",u.id).is("workspace_id",null);
   const {data,error}=await q;
   if(error){setNotice(error.message);setFiles([]);}else{setFiles(data||[]);setActive(null);setType(requestedType);setTitle("Untitled "+(requestedType==="doc"?"document":requestedType==="sheet"?"spreadsheet":"presentation"));setContent(blankContent(requestedType));}
@@ -39,7 +39,7 @@ export default function OfficePage(){
  useEffect(()=>{if(routeReady)load();},[load,routeReady]);
  const filtered=useMemo(()=>files.filter(f=>(f.title||"").toLowerCase().includes(query.toLowerCase())),[files,query]);
  function newFile(nextType){
-  setActive(null);setCanEdit(true);setType(nextType);setTitle("Untitled "+(nextType==="doc"?"document":nextType==="sheet"?"spreadsheet":"presentation"));setContent(blankContent(nextType));setNotice("");loadListOnly(nextType);
+  setActive(null);setCanEdit(true);setType(nextType);setTitle("Untitled "+(nextType==="doc"?"document":nextType==="sheet"?"spreadsheet":"presentation"));setContent(blankContent(nextType));setNotice("");loadListOnly();
  }
  function openFile(file){setActive(file.id);setType(file.app_type);setTitle(file.title);setContent({...blankContent(file.app_type),...(file.content||{})});setCanEdit(requestedScope==="personal"||file.created_by===user?.id||canManageWorkspace);}
  function updateCell(r,c,value){setContent(old=>({...old,cells:old.cells.map((row,ri)=>ri===r?row.map((v,ci)=>ci===c?value:v):row)}));}
@@ -53,8 +53,8 @@ export default function OfficePage(){
   if(result.error){setNotice(result.error.message);return;}
   setActive(result.data.id);setNotice("Saved to "+(scope==="work"?"company":"your personal")+" ONE Drive.");await loadListOnly();
  }
- async function loadListOnly(targetType=type){
-  let q=sb.from("office_files").select("*").eq("app_type",targetType).order("updated_at",{ascending:false});
+ async function loadListOnly(){
+  let q=sb.from("office_files").select("*").order("updated_at",{ascending:false});
   q=scope==="work"?q.eq("workspace_id",workspace.id):q.eq("owner_id",user.id).is("workspace_id",null);
   const {data,error}=await q;if(error)setNotice(error.message);else setFiles(data||[]);
  }
