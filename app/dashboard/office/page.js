@@ -8,8 +8,8 @@ const fileLabel=(type)=>TYPES.find(x=>x[0]===type)?.[1]||"Office file";
 const csvEscape=(v)=>'"'+String(v??"").replace(/"/g,'""')+'"';
 
 export default function OfficePage(){
- const [requestedScope,setRequestedScope]=useState("personal"),[requestedWorkspace,setRequestedWorkspace]=useState(null),[requestedType,setRequestedType]=useState("doc"),[routeReady,setRouteReady]=useState(false);
- useEffect(()=>{const params=new URLSearchParams(window.location.search);setRequestedScope(params.get("scope")==="work"?"work":"personal");setRequestedWorkspace(params.get("workspace_id"));setRequestedType(TYPES.some(x=>x[0]===params.get("type"))?params.get("type"):"doc");setRouteReady(true);},[]);
+ const [requestedScope,setRequestedScope]=useState("work"),[requestedWorkspace,setRequestedWorkspace]=useState(null),[requestedType,setRequestedType]=useState("doc"),[routeReady,setRouteReady]=useState(false);
+ useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get("scope")!=="work"){window.location.replace("/dashboard/work");return;}setRequestedScope("work");setRequestedWorkspace(params.get("workspace_id"));setRequestedType(TYPES.some(x=>x[0]===params.get("type"))?params.get("type"):"doc");setRouteReady(true);},[]);
  const sb=getSupabase();
  const [user,setUser]=useState(null),[scope,setScope]=useState(requestedScope),[workspace,setWorkspace]=useState(null),[workspaces,setWorkspaces]=useState([]);
  const [files,setFiles]=useState([]),[active,setActive]=useState(null),[type,setType]=useState(requestedType),[title,setTitle]=useState("Untitled document"),[content,setContent]=useState(blankContent(requestedType));
@@ -51,7 +51,7 @@ export default function OfficePage(){
   else result=await sb.from("office_files").insert(row).select().single();
   setBusy(false);
   if(result.error){setNotice(result.error.message);return;}
-  setActive(result.data.id);setNotice("Saved to "+(scope==="work"?"company":"your personal")+" ONE Drive.");await loadListOnly();
+  setActive(result.data.id);setNotice("Saved to "+("company")+" ONE Drive.");await loadListOnly();
  }
  async function deleteActive(){
   if(!active||!window.confirm("Delete this office file permanently?"))return;
@@ -76,18 +76,18 @@ export default function OfficePage(){
  const activeSlide=Math.min(content.activeIndex||0,(content.slides||[]).length-1);
  if(loading)return <div className="page-content"><div className="skeleton hero-skeleton"/><div className="skeleton-grid"><div className="skeleton"/><div className="skeleton"/></div></div>;
  return <div className="page-content office-page">
-  <section className="office-hero"><div><div className="eyebrow light">ONE SPACE PRODUCTIVITY SUITE</div><h1>ONE Office</h1><p>{scope==="work"?"Create and share company documents, spreadsheets and presentations.":"Write, calculate and present—all inside your private space."}</p><span className="office-scope">{scope==="work"?"▦ "+(workspace?.name||"Company workspace"):"◇ Personal and private"}</span></div><div className="office-hero-mark">O<span>+</span></div></section>
+  <section className="office-hero"><div><div className="eyebrow light">ONE SPACE PRODUCTIVITY SUITE</div><h1>ONE Office</h1><p>{"Create and share company documents, spreadsheets and presentations."}</p><span className="office-scope">{"▦ "+(workspace?.name||"Company workspace")}</span></div><div className="office-hero-mark">O<span>+</span></div></section>
   {notice&&<div className="toast-note" role="status">{notice}<button onClick={()=>setNotice("")}>×</button></div>}
   {scope==="work"&&workspaces.length>1&&<div className="office-workspace-select"><label>Company workspace<select value={workspace?.id||""} onChange={e=>{const u=new URL(window.location.href);u.searchParams.set("workspace_id",e.target.value);window.location.href=u.toString();}}>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select></label></div>}
   <div className="office-layout">
    <aside className="office-library panel-card">
-    <div className="panel-head"><div><h3>{scope==="work"?"Company Drive":"My Office files"}</h3><p>{files.length} saved {files.length===1?"file":"files"}</p></div><button className="text-action" onClick={loadListOnly}>↻ Refresh</button></div>
+    <div className="panel-head"><div><h3>{"Company Drive"}</h3><p>{files.length} saved {files.length===1?"file":"files"}</p></div><button className="text-action" onClick={loadListOnly}>↻ Refresh</button></div>
     <input className="office-search" placeholder="Find a file…" value={query} onChange={e=>setQuery(e.target.value)}/>
     <div className="office-new-grid">{TYPES.map(([id,label,icon])=><button key={id} onClick={()=>newFile(id)}><b>{icon}</b><span>New {label.replace("ONE ","")}</span></button>)}</div>
     <div className="office-file-list">{filtered.length===0?<div className="office-empty">No saved {type==="doc"?"documents":type==="sheet"?"spreadsheets":"presentations"} yet. Create one to get started.</div>:filtered.map(file=><button className={"office-file-row "+(active===file.id?"selected":"")} key={file.id} onClick={()=>openFile(file)}><span className={"office-file-icon "+file.app_type}>{TYPES.find(x=>x[0]===file.app_type)?.[2]}</span><span><b>{file.title}</b><small>{fileLabel(file.app_type)} · {new Date(file.updated_at).toLocaleDateString()}</small></span></button>)}</div>
    </aside>
    <section className="office-editor panel-card">
-    <div className="office-editor-top"><div><div className="eyebrow">{fileLabel(type).toUpperCase()}</div><input className="office-title-input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="File name" disabled={!canEdit}/><small>{active?"Saved file":"New file"} · {scope==="work"?"Company space":"Personal space"}</small></div><div className="office-toolbar"><button className="btn btn-secondary" onClick={downloadFile}>↓ Export</button><button className="btn btn-secondary" onClick={printFile}>Print</button>{active&&canEdit&&<button className="btn btn-secondary" onClick={deleteActive}>Delete</button>}<button className="btn btn-primary" onClick={saveFile} disabled={busy||!canEdit}>{busy?"Saving…":"Save"}</button></div></div>
+    <div className="office-editor-top"><div><div className="eyebrow">{fileLabel(type).toUpperCase()}</div><input className="office-title-input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="File name" disabled={!canEdit}/><small>{active?"Saved file":"New file"} · {"Company workspace"}</small></div><div className="office-toolbar"><button className="btn btn-secondary" onClick={downloadFile}>↓ Export</button><button className="btn btn-secondary" onClick={printFile}>Print</button>{active&&canEdit&&<button className="btn btn-secondary" onClick={deleteActive}>Delete</button>}<button className="btn btn-primary" onClick={saveFile} disabled={busy||!canEdit}>{busy?"Saving…":"Save"}</button></div></div>
     <div className="office-type-tabs">{TYPES.map(([id,label])=><button key={id} className={type===id?"selected":""} onClick={()=>newFile(id)}>{label}</button>)}</div>
     {!canEdit&&<div className="office-readonly">You can view this file, but only its creator or a company manager can edit it.</div>}
     {type==="doc"&&<div className="office-doc-editor"><div className="office-format-bar"><span>Normal text</span><span>B</span><span><i>I</i></span><span>U</span><span>• List</span><span>↔ Align</span><small>Simple text editor</small></div><textarea value={content.body||""} onChange={e=>setContent(old=>({...old,body:e.target.value}))} placeholder="Start writing your document…" disabled={!canEdit}/><div className="office-editor-foot">Your writing is saved when you press Save.</div></div>}
