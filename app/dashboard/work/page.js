@@ -11,7 +11,7 @@ export default function WorkSpace(){
  const [user,setUser]=useState(null),[space,setSpace]=useState(null),[spaces,setSpaces]=useState([]),[role,setRole]=useState("member"),[section,setSection]=useState("ceo");
  const [members,setMembers]=useState([]),[projects,setProjects]=useState([]),[tasks,setTasks]=useState([]),[announcements,setAnnouncements]=useState([]),[attendance,setAttendance]=useState([]),[updates,setUpdates]=useState([]),[leaves,setLeaves]=useState([]),[meetings,setMeetings]=useState([]),[messages,setMessages]=useState([]),[documents,setDocuments]=useState([]);
  const [loading,setLoading]=useState(true),[notice,setNotice]=useState("");
- const [projectName,setProjectName]=useState(""),[taskTitle,setTaskTitle]=useState(""),[taskProject,setTaskProject]=useState(""),[taskDue,setTaskDue]=useState(""),[taskAssignee,setTaskAssignee]=useState(""),[taskPriority,setTaskPriority]=useState("normal");
+ const [projectName,setProjectName]=useState(""),[projectDescription,setProjectDescription]=useState(""),[projectDue,setProjectDue]=useState(""),[reviewEmployee,setReviewEmployee]=useState(""),[reviewRating,setReviewRating]=useState("5"),[reviewPeriod,setReviewPeriod]=useState("Monthly"),[reviewStrengths,setReviewStrengths]=useState(""),[reviewImprovements,setReviewImprovements]=useState(""),[reviewGoals,setReviewGoals]=useState(""),[reviews,setReviews]=useState([]),[taskTitle,setTaskTitle]=useState(""),[taskProject,setTaskProject]=useState(""),[taskDue,setTaskDue]=useState(""),[taskAssignee,setTaskAssignee]=useState(""),[taskPriority,setTaskPriority]=useState("normal");
  const [dailyText,setDailyText]=useState(""),[blockers,setBlockers]=useState(""),[leaveStart,setLeaveStart]=useState(""),[leaveEnd,setLeaveEnd]=useState(""),[leaveReason,setLeaveReason]=useState("");
  const [meetingTitle,setMeetingTitle]=useState(""),[meetingAgenda,setMeetingAgenda]=useState(""),[meetingStart,setMeetingStart]=useState(""),[meetingUrl,setMeetingUrl]=useState("");
  const [chatText,setChatText]=useState(""),[newMemberId,setNewMemberId]=useState(""),[newMemberRole,setNewMemberRole]=useState("member"),[docFile,setDocFile]=useState(null);
@@ -53,7 +53,7 @@ export default function WorkSpace(){
    if(ownRole==="manager")return current==="employee"?"employee":"manager";
    return "employee";
   });
-  const [p,t,a,at,du,lv,mt,ms,docs]=await Promise.all([
+  const [p,t,a,at,du,lv,mt,ms,docs,pr]=await Promise.all([
    sb.from("workspace_projects").select("*").eq("workspace_id",selected.id).order("created_at",{ascending:false}),
    sb.from("workspace_tasks").select("*").eq("workspace_id",selected.id).order("created_at",{ascending:false}),
    sb.from("workspace_announcements").select("*").eq("workspace_id",selected.id).order("created_at",{ascending:false}),
@@ -62,11 +62,12 @@ export default function WorkSpace(){
    sb.from("workspace_leave_requests").select("*").eq("workspace_id",selected.id).order("created_at",{ascending:false}).limit(80),
    sb.from("workspace_meetings").select("*").eq("workspace_id",selected.id).order("starts_at",{ascending:true}).limit(30),
    sb.from("workspace_messages").select("*").eq("workspace_id",selected.id).order("created_at",{ascending:false}).limit(50),
-   sb.from("workspace_documents").select("*").eq("workspace_id",selected.id).order("created_at",{ascending:false})
+   sb.from("workspace_documents").select("*").eq("workspace_id",selected.id).order("created_at",{ascending:false}),
+   sb.from("workspace_performance_reviews").select("*").eq("workspace_id",selected.id).order("created_at",{ascending:false}).limit(100)
   ]);
-  for(const result of [p,t,a,at,du,lv,mt,ms,docs])if(result.error)setNotice(result.error.message);
+  for(const result of [p,t,a,at,du,lv,mt,ms,docs,pr])if(result.error)setNotice(result.error.message);
   setProjects(p.data||[]);setTasks(t.data||[]);setAnnouncements(a.data||[]);setAttendance(at.data||[]);
-  setUpdates(du.data||[]);setLeaves(lv.data||[]);setMeetings(mt.data||[]);setMessages((ms.data||[]).reverse());setDocuments(docs.data||[]);
+  setUpdates(du.data||[]);setLeaves(lv.data||[]);setMeetings(mt.data||[]);setMessages((ms.data||[]).reverse());setDocuments(docs.data||[]);setReviews(pr.data||[]);
   setLoading(false);
  }
  useEffect(()=>{load();},[]);
@@ -83,13 +84,23 @@ export default function WorkSpace(){
  }
  async function createProject(e){
   e.preventDefault();if(!canManage||!projectName.trim())return;
-  const {error}=await sb.from("workspace_projects").insert({workspace_id:space.id,name:projectName.trim(),created_by:user.id});
-  if(error)setNotice(error.message);else{setProjectName("");setNotice("Project created.");load(space.id);}
+  const {error}=await sb.from("workspace_projects").insert({workspace_id:space.id,name:projectName.trim(),description:projectDescription.trim()||null,due_at:projectDue?new Date(projectDue).toISOString():null,created_by:user.id});
+  if(error)setNotice(error.message);else{setProjectName("");setProjectDescription("");setProjectDue("");setNotice("Project created.");load(space.id);}
  }
  async function createTask(e){
   e.preventDefault();if(!canManage||!taskTitle.trim())return;
   const {error}=await sb.from("workspace_tasks").insert({workspace_id:space.id,title:taskTitle.trim(),project_id:taskProject||null,due_at:taskDue?new Date(taskDue).toISOString():null,priority:taskPriority,created_by:user.id,assigned_to:taskAssignee||user.id});
   if(error)setNotice(error.message);else{setTaskTitle("");setTaskDue("");setTaskAssignee("");setNotice("Task assigned.");load(space.id);}
+ }
+ async function updateProject(project,nextStatus){
+  if(!canManage)return;
+  const {error}=await sb.from("workspace_projects").update({status:nextStatus,updated_at:new Date().toISOString()}).eq("id",project.id);
+  if(error)setNotice(error.message);else{setNotice("Project status updated.");load(space.id);}
+ }
+ async function submitReview(e){
+  e.preventDefault();if(!canManage||!reviewEmployee||!reviewStrengths.trim())return;
+  const {error}=await sb.from("workspace_performance_reviews").insert({workspace_id:space.id,employee_id:reviewEmployee,reviewer_id:user.id,review_period:reviewPeriod,rating:Number(reviewRating),strengths:reviewStrengths.trim(),improvement_areas:reviewImprovements.trim(),next_goals:reviewGoals.trim()});
+  if(error)setNotice(error.message);else{setReviewStrengths("");setReviewImprovements("");setReviewGoals("");setNotice("Performance review saved.");load(space.id);}
  }
  async function updateTask(t){
   const status=t.status==="todo"?"in_progress":t.status==="in_progress"?"done":"todo";
@@ -190,6 +201,8 @@ export default function WorkSpace(){
 
  const taskPanel=(editable)=> <section className="panel-card"><div className="panel-head"><div><h3>{editable?"Project tasks":"My assigned tasks"}</h3><p>{editable?"Track team delivery and update task progress.":"Your responsibilities and deadlines."}</p></div><span className="tag tag-active">{tasks.length} total</span></div>{editable&&<form className="inline-form" onSubmit={createTask}><input placeholder="Task title" value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} required/><select value={taskProject} onChange={e=>setTaskProject(e.target.value)}><option value="">No project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><select value={taskAssignee} onChange={e=>setTaskAssignee(e.target.value)}><option value="">Assign to me</option>{members.filter(m=>m.role==="member"||m.role==="manager").map(m=><option key={m.user_id} value={m.user_id}>{nameOf(m)} · {roleName(m.role)}</option>)}</select><select value={taskPriority} onChange={e=>setTaskPriority(e.target.value)}><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select><input type="datetime-local" value={taskDue} onChange={e=>setTaskDue(e.target.value)}/><button className="btn btn-primary">Assign task</button></form>}{tasks.length===0?<div className="empty-state">No tasks are available in this section yet.</div>:tasks.map(t=><div className="entry-row" key={t.id}><div className="entry-text"><b>{t.title}</b><small>{projects.find(p=>p.id===t.project_id)?.name||"General"} · {t.priority||"normal"} priority · Due {t.due_at?new Date(t.due_at).toLocaleDateString():"not set"} · {shortId(t.assigned_to)}</small></div><button className="tag tag-active" onClick={()=>updateTask(t)}>{(t.status||"todo").replace("_"," ")}</button></div>)}</section>;
 
+ const projectPanel=(editable)=> <section className="panel-card"><div className="panel-head"><div><h3>Projects & delivery</h3><p>Track company projects, descriptions, deadlines and status.</p></div><span className="tag tag-active">{projects.length} projects</span></div>{editable&&<form className="inline-form" onSubmit={createProject}><input placeholder="Project name" value={projectName} onChange={e=>setProjectName(e.target.value)} required/><input placeholder="Project description" value={projectDescription} onChange={e=>setProjectDescription(e.target.value)}/><input type="date" value={projectDue} onChange={e=>setProjectDue(e.target.value)}/><button className="btn btn-primary">Create project</button></form>}{projects.length===0?<div className="empty-state">No projects created yet.</div>:projects.map(project=><div className="entry-row" key={project.id}><div className="entry-text"><b>{project.name}</b><small>{project.description||"No description"} · Due {project.due_at?new Date(project.due_at).toLocaleDateString():"not set"}</small></div>{editable?<select aria-label="Project status" value={project.status||"active"} onChange={e=>updateProject(project,e.target.value)}><option value="active">Active</option><option value="on_hold">On hold</option><option value="completed">Completed</option></select>:<span className="tag tag-active">{(project.status||"active").replace("_"," ")}</span>}</div>)}</section>;
+ const reviewPanel=(editable)=> <section className="panel-card"><div className="panel-head"><div><h3>{editable?"Employee performance reviews":"My performance reviews"}</h3><p>{editable?"Give structured feedback, ratings and goals.":"Feedback shared by your manager or company leadership."}</p></div><span className="tag tag-active">{reviews.length} reviews</span></div>{editable&&<form className="inline-form" onSubmit={submitReview}><select value={reviewEmployee} onChange={e=>setReviewEmployee(e.target.value)} required><option value="">Select employee</option>{visibleEmployees.map(m=><option key={m.user_id} value={m.user_id}>{nameOf(m)}</option>)}</select><select value={reviewPeriod} onChange={e=>setReviewPeriod(e.target.value)}><option>Weekly</option><option>Monthly</option><option>Quarterly</option></select><select value={reviewRating} onChange={e=>setReviewRating(e.target.value)}><option value="5">5 · Excellent</option><option value="4">4 · Very good</option><option value="3">3 · Meets expectations</option><option value="2">2 · Needs improvement</option><option value="1">1 · Unsatisfactory</option></select><textarea placeholder="Strengths and achievements" value={reviewStrengths} onChange={e=>setReviewStrengths(e.target.value)} required/><textarea placeholder="Areas to improve" value={reviewImprovements} onChange={e=>setReviewImprovements(e.target.value)}/><textarea placeholder="Goals for next review" value={reviewGoals} onChange={e=>setReviewGoals(e.target.value)}/><button className="btn btn-primary">Save performance review</button></form>}{reviews.length===0?<div className="empty-state">No performance reviews yet.</div>:reviews.map(r=><article className="announcement" key={r.id}><b>{nameOf(members.find(m=>m.user_id===r.employee_id)||{user_id:r.employee_id})} · {r.review_period} · {r.rating}/5</b><p>{r.strengths}</p>{r.improvement_areas&&<small>Improve: {r.improvement_areas}</small>}{r.next_goals&&<small>Next goals: {r.next_goals}</small>}<small>{fmt(r.created_at)}</small></article>)}</section>;
  const updatePanel=(canSubmit)=> <section className="panel-card"><div className="panel-head"><div><h3>{canSubmit?"My daily update":"Employee progress reports"}</h3><p>{canSubmit?"Share completed work and any blockers.":"Review the latest reports from your team."}</p></div></div>{canSubmit&&<form className="inline-form" onSubmit={submitDaily}><textarea placeholder="What did you complete today?" value={dailyText} onChange={e=>setDailyText(e.target.value)} required/><textarea placeholder="Any blockers or support needed?" value={blockers} onChange={e=>setBlockers(e.target.value)}/><button className="btn btn-primary">Submit daily update</button></form>}{updates.length===0?<div className="empty-state">No daily updates submitted yet.</div>:updates.map(u=><article className="announcement" key={u.id}><b>{u.user_id===user.id?"Your update":nameOf(members.find(m=>m.user_id===u.user_id)||{user_id:u.user_id})} · {new Date(u.update_date+"T00:00:00").toLocaleDateString()}</b><p>{u.summary}</p>{u.blockers&&<small>Blockers: {u.blockers}</small>}</article>)}</section>;
 
  const leavePanel=(canRequest,canReview)=> <section className="panel-card"><div className="panel-head"><div><h3>{canRequest?"My leave requests":"Team leave approvals"}</h3><p>{canRequest?"Request time off and track its status.":"Review leave requests from your team."}</p></div></div>{canRequest&&<form className="inline-form" onSubmit={requestLeave}><input type="date" value={leaveStart} onChange={e=>setLeaveStart(e.target.value)} required/><input type="date" value={leaveEnd} min={leaveStart||undefined} onChange={e=>setLeaveEnd(e.target.value)} required/><input placeholder="Reason for leave" value={leaveReason} onChange={e=>setLeaveReason(e.target.value)} required/><button className="btn btn-primary">Request leave</button></form>}{leaves.length===0?<div className="empty-state">No leave requests.</div>:leaves.map(l=><div className="entry-row" key={l.id}><div className="entry-text"><b>{nameOf(members.find(m=>m.user_id===l.user_id)||{user_id:l.user_id})} · {l.start_date} to {l.end_date}</b><small>{l.reason}</small></div><div className="heading-actions"><span className="tag tag-active">{l.status}</span>{canReview&&l.status==="pending"&&<><button className="btn btn-secondary" onClick={()=>reviewLeave(l,"approved")}>Approve</button><button className="btn btn-secondary" onClick={()=>reviewLeave(l,"rejected")}>Reject</button></>}</div></div>)}</section>;
@@ -223,7 +236,8 @@ export default function WorkSpace(){
     <div className="empty-state">Email invitations and automated onboarding will be added in the next integration phase. For now, add an existing authenticated account by its UUID.</div>
     {members.map(m=><div className="entry-row member-admin-row" key={m.id}><div className="entry-text"><b>{nameOf(m)}</b><small>{roleName(m.role)} · {m.department||"No department"} · Joined {fmt(m.joined_at)}</small><small>Account ID: {m.user_id}</small></div><div className="member-admin-actions">{m.role==="owner"?<span className="tag tag-active">Company CEO</span>:<><button className="btn btn-secondary" onClick={()=>editMemberProfile(m)}>Edit profile</button><select aria-label="Member role" value={m.role} onChange={e=>changeMemberRole(m,e.target.value)}><option value="manager">Manager</option><option value="member">Employee</option></select>{m.role==="member"&&<select aria-label="Reporting manager" value={m.manager_id||""} onChange={e=>assignManager(m,e.target.value)}><option value="">No manager assigned</option>{managerMembers.map(manager=><option key={manager.user_id} value={manager.user_id}>{nameOf(manager)}</option>)}</select>}<button className="btn btn-secondary" onClick={()=>removeMember(m)}>Remove</button></>}</div></div>)}
    </section>
-   <div className="work-columns">{taskPanel(true)}{updatePanel(false)}</div>
+   <div className="work-columns">{projectPanel(true)}{taskPanel(true)}</div>
+   <div className="work-columns">{updatePanel(false)}{reviewPanel(true)}</div>
    {leavePanel(false,true)}
    {sharedPanels}
   </div>}
@@ -231,8 +245,10 @@ export default function WorkSpace(){
   {section==="manager"&&canManage&&<div className="work-portal-section manager-portal">
    <section className="work-portal-hero manager-hero"><div><span>MANAGER · TEAM OPERATIONS</span><h2>Lead your team. Deliver the work.</h2><p>Manage assigned employees, projects, deadlines and daily progress.</p></div><div className="work-hero-mark">MGR</div></section>
    <div className="stats-row">{[["MY EMPLOYEES",visibleEmployees.length,"People reporting to you","purple"],["OPEN TASKS",openTasks.length,"Tasks still in progress","blue"],["COMPLETED",completedTasks.length,"Tasks delivered","green"],["PENDING LEAVE",leaves.filter(l=>l.status==="pending").length,"Requests to review","orange"]].map(([label,value,sub,color])=><div className="metric-card" key={label}><span className={"metric-icon "+color}>◈</span><div><small>{label}</small><strong>{value}</strong><em>{sub}</em></div></div>)}</div>
-   <div className="work-columns">{taskPanel(true)}{teamProgress}</div>
-   <div className="work-columns">{updatePanel(false)}{leavePanel(false,true)}</div>
+   <div className="work-columns">{projectPanel(true)}{taskPanel(true)}</div>
+   {teamProgress}
+   <div className="work-columns">{updatePanel(false)}{reviewPanel(true)}</div>
+   {leavePanel(false,true)}
    {sharedPanels}
   </div>}
 
@@ -251,7 +267,8 @@ export default function WorkSpace(){
    <div className="stats-row">{[["MY TASKS",tasks.length,"Assigned to your account","purple"],["TO DO",tasks.filter(t=>t.status==="todo").length,"Waiting to start","blue"],["IN PROGRESS",tasks.filter(t=>t.status==="in_progress").length,"Currently working on","orange"],["COMPLETED",completedTasks.length,"Successfully finished","green"]].map(([label,value,sub,color])=><div className="metric-card" key={label}><span className={"metric-icon "+color}>◈</span><div><small>{label}</small><strong>{value}</strong><em>{sub}</em></div></div>)}</div>
    <section className="panel-card"><div className="panel-head"><div><h3>Attendance & working hours</h3><p>Record your daily start and finish time.</p></div><div className="heading-actions"><button className="btn btn-primary" onClick={()=>clock("clock_in")}>Clock in</button><button className="btn btn-secondary" onClick={()=>clock("clock_out")}>Clock out</button></div></div>{attendance.filter(a=>a.user_id===user.id).slice(0,8).map(a=><div className="entry-row" key={a.id}><div className="entry-text"><b>{a.event_type.replace("_"," ")}</b><small>{fmt(a.created_at)}</small></div></div>)}</section>
    {taskPanel(false)}
-   <div className="work-columns">{updatePanel(true)}{leavePanel(true,false)}</div>
+   <div className="work-columns">{updatePanel(true)}{reviewPanel(false)}</div>
+   {leavePanel(true,false)}
    {sharedPanels}
   </div>}
  </div>;
