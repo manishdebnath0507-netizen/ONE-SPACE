@@ -221,7 +221,7 @@ export default function WorkSpace(){
  const jumpToPanel=(id)=>document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"});
  const sectionOptions=isCEO?[["ceo","CEO Portal","▦"],["manager","Manager Portal","◈"],["employee","Employee Portal","♙"]]:isManager?[["manager","Manager Portal","◈"],["employee","Employee Portal","♙"]]:[["employee","Employee Portal","♙"]];
  const workApps=[
-  {name:"Projects",detail:"Plans, deadlines and delivery",icon:"▦",target:"work-projects"},
+  ...(canManage?[{name:"Projects",detail:"Plans, deadlines and delivery",icon:"▦",target:"work-projects"}]:[]),
   {name:"Tasks",detail:"Assignments and progress",icon:"✓",target:"work-tasks"},
   {name:"Drive",detail:"Shared company files",icon:"▤",target:"work-drive"},
   {name:"Calendar & Meet",detail:"Meetings and schedules",icon:"◷",target:"work-calendar"},
