@@ -13,7 +13,7 @@ export default function OfficePage(){
  const sb=getSupabase();
  const [user,setUser]=useState(null),[scope,setScope]=useState(requestedScope),[workspace,setWorkspace]=useState(null),[workspaces,setWorkspaces]=useState([]);
  const [files,setFiles]=useState([]),[active,setActive]=useState(null),[type,setType]=useState(requestedType),[title,setTitle]=useState("Untitled document"),[content,setContent]=useState(blankContent(requestedType));
- const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[query,setQuery]=useState("");
+ const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[query,setQuery]=useState(""),[canManageWorkspace,setCanManageWorkspace]=useState(false);
  const [canEdit,setCanEdit]=useState(true);
  const load=useCallback(async()=>{
   setLoading(true);const {data:{user:u},error:authError}=await sb.auth.getUser();
@@ -27,8 +27,8 @@ export default function OfficePage(){
    if(!selectedWorkspace){setNotice("No company workspace is available for this account.");setLoading(false);return;}
    const {data:m,error:me}=await sb.from("workspace_members").select("role").eq("workspace_id",selectedWorkspace.id).eq("user_id",u.id).maybeSingle();
    if(me||!m){setNotice(me?.message||"You do not have access to this company workspace.");setLoading(false);return;}
-   setCanEdit(["owner","admin","manager"].includes(m.role));
-  }else{setCanEdit(true);setWorkspaces([]);}
+   setCanManageWorkspace(["owner","admin","manager"].includes(m.role));setCanEdit(true);
+  }else{setCanEdit(true);setCanManageWorkspace(false);setWorkspaces([]);}
   setScope(requestedScope);setWorkspace(selectedWorkspace);
   let q=sb.from("office_files").select("*").eq("app_type",requestedType).order("updated_at",{ascending:false});
   q=requestedScope==="work"?q.eq("workspace_id",selectedWorkspace.id):q.eq("owner_id",u.id).is("workspace_id",null);
@@ -39,9 +39,9 @@ export default function OfficePage(){
  useEffect(()=>{if(routeReady)load();},[load,routeReady]);
  const filtered=useMemo(()=>files.filter(f=>(f.title||"").toLowerCase().includes(query.toLowerCase())),[files,query]);
  function newFile(nextType){
-  setActive(null);setType(nextType);setTitle("Untitled "+(nextType==="doc"?"document":nextType==="sheet"?"spreadsheet":"presentation"));setContent(blankContent(nextType));setNotice("");loadListOnly(nextType);
+  setActive(null);setCanEdit(true);setType(nextType);setTitle("Untitled "+(nextType==="doc"?"document":nextType==="sheet"?"spreadsheet":"presentation"));setContent(blankContent(nextType));setNotice("");loadListOnly(nextType);
  }
- function openFile(file){setActive(file.id);setType(file.app_type);setTitle(file.title);setContent({...blankContent(file.app_type),...(file.content||{})});setCanEdit(requestedScope==="personal"||file.created_by===user?.id||canEdit);}
+ function openFile(file){setActive(file.id);setType(file.app_type);setTitle(file.title);setContent({...blankContent(file.app_type),...(file.content||{})});setCanEdit(requestedScope==="personal"||file.created_by===user?.id||canManageWorkspace);}
  function updateCell(r,c,value){setContent(old=>({...old,cells:old.cells.map((row,ri)=>ri===r?row.map((v,ci)=>ci===c?value:v):row)}));}
  async function saveFile(){
   if(!user||!title.trim())return;setBusy(true);
