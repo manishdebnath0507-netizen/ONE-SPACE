@@ -1,6 +1,5 @@
 "use client";
 import {useCallback,useEffect,useMemo,useState} from "react";
-import {useSearchParams} from "next/navigation";
 import {getSupabase} from "@/lib/supabase";
 
 const TYPES=[["doc","ONE Docs","▤"],["sheet","ONE Sheets","▦"],["slides","ONE Slides","▣"]];
@@ -9,10 +8,8 @@ const fileLabel=(type)=>TYPES.find(x=>x[0]===type)?.[1]||"Office file";
 const csvEscape=(v)=>'"'+String(v??"").replace(/"/g,'""')+'"';
 
 export default function OfficePage(){
- const params=useSearchParams();
- const requestedScope=params.get("scope")==="work"?"work":"personal";
- const requestedWorkspace=params.get("workspace_id");
- const requestedType=TYPES.some(x=>x[0]===params.get("type"))?params.get("type"):"doc";
+ const [requestedScope,setRequestedScope]=useState("personal"),[requestedWorkspace,setRequestedWorkspace]=useState(null),[requestedType,setRequestedType]=useState("doc"),[routeReady,setRouteReady]=useState(false);
+ useEffect(()=>{const params=new URLSearchParams(window.location.search);setRequestedScope(params.get("scope")==="work"?"work":"personal");setRequestedWorkspace(params.get("workspace_id"));setRequestedType(TYPES.some(x=>x[0]===params.get("type"))?params.get("type"):"doc");setRouteReady(true);},[]);
  const sb=getSupabase();
  const [user,setUser]=useState(null),[scope,setScope]=useState(requestedScope),[workspace,setWorkspace]=useState(null),[workspaces,setWorkspaces]=useState([]);
  const [files,setFiles]=useState([]),[active,setActive]=useState(null),[type,setType]=useState(requestedType),[title,setTitle]=useState("Untitled document"),[content,setContent]=useState(blankContent(requestedType));
@@ -39,10 +36,10 @@ export default function OfficePage(){
   if(error){setNotice(error.message);setFiles([]);}else{setFiles(data||[]);setActive(null);setType(requestedType);setTitle("Untitled "+(requestedType==="doc"?"document":requestedType==="sheet"?"spreadsheet":"presentation"));setContent(blankContent(requestedType));}
   setLoading(false);
  },[sb,requestedScope,requestedWorkspace,requestedType]);
- useEffect(()=>{load();},[load]);
+ useEffect(()=>{if(routeReady)load();},[load,routeReady]);
  const filtered=useMemo(()=>files.filter(f=>(f.title||"").toLowerCase().includes(query.toLowerCase())),[files,query]);
  function newFile(nextType){
-  setActive(null);setType(nextType);setTitle("Untitled "+(nextType==="doc"?"document":nextType==="sheet"?"spreadsheet":"presentation"));setContent(blankContent(nextType));setNotice("");
+  setActive(null);setType(nextType);setTitle("Untitled "+(nextType==="doc"?"document":nextType==="sheet"?"spreadsheet":"presentation"));setContent(blankContent(nextType));setNotice("");loadListOnly(nextType);
  }
  function openFile(file){setActive(file.id);setType(file.app_type);setTitle(file.title);setContent({...blankContent(file.app_type),...(file.content||{})});setCanEdit(requestedScope==="personal"||file.created_by===user?.id||canEdit);}
  function updateCell(r,c,value){setContent(old=>({...old,cells:old.cells.map((row,ri)=>ri===r?row.map((v,ci)=>ci===c?value:v):row)}));}
@@ -56,8 +53,8 @@ export default function OfficePage(){
   if(result.error){setNotice(result.error.message);return;}
   setActive(result.data.id);setNotice("Saved to "+(scope==="work"?"company":"your personal")+" ONE Drive.");await loadListOnly();
  }
- async function loadListOnly(){
-  let q=sb.from("office_files").select("*").eq("app_type",type).order("updated_at",{ascending:false});
+ async function loadListOnly(targetType=type){
+  let q=sb.from("office_files").select("*").eq("app_type",targetType).order("updated_at",{ascending:false});
   q=scope==="work"?q.eq("workspace_id",workspace.id):q.eq("owner_id",user.id).is("workspace_id",null);
   const {data,error}=await q;if(error)setNotice(error.message);else setFiles(data||[]);
  }
