@@ -1,13 +1,14 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import {getSupabase} from "@/lib/supabase";
 
 const roleName=(role)=>role==="owner"||role==="admin"?"CEO":role==="manager"?"Manager":"Employee";
 const fmt=(value)=>value?new Date(value).toLocaleString():"—";
+const shortId=(value)=>value?value.slice(0,8)+"…":"—";
 
 export default function WorkSpace(){
  const sb=getSupabase();
- const [user,setUser]=useState(null),[space,setSpace]=useState(null),[role,setRole]=useState("member");
+ const [user,setUser]=useState(null),[space,setSpace]=useState(null),[spaces,setSpaces]=useState([]),[role,setRole]=useState("member"),[section,setSection]=useState("employee");
  const [members,setMembers]=useState([]),[projects,setProjects]=useState([]),[tasks,setTasks]=useState([]),[announcements,setAnnouncements]=useState([]),[attendance,setAttendance]=useState([]),[updates,setUpdates]=useState([]),[leaves,setLeaves]=useState([]),[meetings,setMeetings]=useState([]),[messages,setMessages]=useState([]),[documents,setDocuments]=useState([]);
  const [loading,setLoading]=useState(true),[notice,setNotice]=useState("");
  const [projectName,setProjectName]=useState(""),[taskTitle,setTaskTitle]=useState(""),[taskProject,setTaskProject]=useState(""),[taskDue,setTaskDue]=useState(""),[taskAssignee,setTaskAssignee]=useState(""),[taskPriority,setTaskPriority]=useState("normal");
@@ -15,37 +16,55 @@ export default function WorkSpace(){
  const [meetingTitle,setMeetingTitle]=useState(""),[meetingAgenda,setMeetingAgenda]=useState(""),[meetingStart,setMeetingStart]=useState(""),[meetingUrl,setMeetingUrl]=useState("");
  const [chatText,setChatText]=useState(""),[newMemberId,setNewMemberId]=useState(""),[newMemberRole,setNewMemberRole]=useState("member"),[docFile,setDocFile]=useState(null);
 
- const canManage=["owner","admin","manager"].includes(role);
- const isCEO=["owner","admin"].includes(role);
+ const isCEO=role==="owner"||role==="admin";
+ const isManager=role==="manager";
+ const canManage=isCEO||isManager;
+ const canViewEmployeeMonitor=isCEO||isManager;
+ const employeeMembers=members.filter(m=>m.role==="member");
+ const managerMembers=members.filter(m=>m.role==="manager");
+ const myEmployees=employeeMembers.filter(m=>m.manager_id===user?.id);
+ const visibleEmployees=isCEO?employeeMembers:myEmployees;
+ const openTasks=tasks.filter(t=>t.status!=="done");
+ const completedTasks=tasks.filter(t=>t.status==="done");
+ const myName=user?.user_metadata?.full_name||user?.email||"Your account";
+ const nameOf=(m)=>m.display_name||(m.user_id===user?.id?myName:"Team member "+shortId(m.user_id));
 
- async function load(){
+ async function load(preferredId){
   setLoading(true);
-  const {data:{user:u}}=await sb.auth.getUser();
-  setUser(u);
+  const {data:{user:u},error:userError}=await sb.auth.getUser();
+  if(userError)setNotice(userError.message);
+  setUser(u||null);
   if(!u){setLoading(false);return;}
-  const {data:w,error:wError}=await sb.from("workspaces").select("*").order("created_at",{ascending:true}).limit(1).maybeSingle();
-  if(wError)setNotice(wError.message);
-  setSpace(w||null);
-  if(!w){setLoading(false);return;}
-  const {data:memberRows,error:mError}=await sb.from("workspace_members").select("*").eq("workspace_id",w.id);
-  if(mError)setNotice(mError.message);
-  const ownRole=memberRows?.find(m=>m.user_id===u.id)?.role||(w.owner_id===u.id?"owner":"member");
-  setRole(ownRole);setMembers(memberRows||[]);
-  const canSeeAll=["owner","admin","manager"].includes(ownRole);
-  let taskQuery=sb.from("workspace_tasks").select("*").eq("workspace_id",w.id).order("created_at",{ascending:false});
-  if(!canSeeAll)taskQuery=taskQuery.eq("assigned_to",u.id);
-  const leaveQuery=sb.from("workspace_leave_requests").select("*").eq("workspace_id",w.id).order("created_at",{ascending:false});
+  const {data:availableSpaces,error:spaceError}=await sb.from("workspaces").select("*").order("created_at",{ascending:true}).limit(100);
+  if(spaceError){setNotice(spaceError.message);setLoading(false);return;}
+  const allSpaces=availableSpaces||[];
+  setSpaces(allSpaces);
+  const selected=allSpaces.find(w=>w.id===preferredId)||allSpaces[0]||null;
+  setSpace(selected);
+  if(!selected){setRole("member");setMembers([]);setTasks([]);setProjects([]);setLoading(false);return;}
+  const {data:memberRows,error:memberError}=await sb.from("workspace_members").select("*").eq("workspace_id",selected.id).order("joined_at",{ascending:true});
+  if(memberError)setNotice(memberError.message);
+  const ownMembership=(memberRows||[]).find(m=>m.user_id===u.id);
+  const ownRole=ownMembership?.role||(selected.owner_id===u.id?"owner":"member");
+  setRole(ownRole);
+  setMembers(memberRows||[]);
+  setSection(current=>{
+   if(ownRole==="owner"||ownRole==="admin")return ["ceo","manager","employee"].includes(current)?current:"ceo";
+   if(ownRole==="manager")return current==="employee"?"employee":"manager";
+   return "employee";
+  });
   const [p,t,a,at,du,lv,mt,ms,docs]=await Promise.all([
-   sb.from("workspace_projects").select("*").eq("workspace_id",w.id).order("created_at",{ascending:false}),
-   taskQuery,
-   sb.from("workspace_announcements").select("*").eq("workspace_id",w.id).order("created_at",{ascending:false}),
-   sb.from("workspace_attendance").select("*").eq("workspace_id",w.id).order("created_at",{ascending:false}).limit(20),
-   sb.from("workspace_daily_updates").select("*").eq("workspace_id",w.id).order("update_date",{ascending:false}).limit(30),
-   canSeeAll?leaveQuery:leaveQuery.eq("user_id",u.id),
-   sb.from("workspace_meetings").select("*").eq("workspace_id",w.id).order("starts_at",{ascending:true}).limit(20),
-   sb.from("workspace_messages").select("*").eq("workspace_id",w.id).order("created_at",{ascending:false}).limit(40),
-   sb.from("workspace_documents").select("*").eq("workspace_id",w.id).order("created_at",{ascending:false})
+   sb.from("workspace_projects").select("*").eq("workspace_id",selected.id).order("created_at",{ascending:false}),
+   sb.from("workspace_tasks").select("*").eq("workspace_id",selected.id).order("created_at",{ascending:false}),
+   sb.from("workspace_announcements").select("*").eq("workspace_id",selected.id).order("created_at",{ascending:false}),
+   sb.from("workspace_attendance").select("*").eq("workspace_id",selected.id).order("created_at",{ascending:false}).limit(80),
+   sb.from("workspace_daily_updates").select("*").eq("workspace_id",selected.id).order("update_date",{ascending:false}).limit(80),
+   sb.from("workspace_leave_requests").select("*").eq("workspace_id",selected.id).order("created_at",{ascending:false}).limit(80),
+   sb.from("workspace_meetings").select("*").eq("workspace_id",selected.id).order("starts_at",{ascending:true}).limit(30),
+   sb.from("workspace_messages").select("*").eq("workspace_id",selected.id).order("created_at",{ascending:false}).limit(50),
+   sb.from("workspace_documents").select("*").eq("workspace_id",selected.id).order("created_at",{ascending:false})
   ]);
+  for(const result of [p,t,a,at,du,lv,mt,ms,docs])if(result.error)setNotice(result.error.message);
   setProjects(p.data||[]);setTasks(t.data||[]);setAnnouncements(a.data||[]);setAttendance(at.data||[]);
   setUpdates(du.data||[]);setLeaves(lv.data||[]);setMeetings(mt.data||[]);setMessages((ms.data||[]).reverse());setDocuments(docs.data||[]);
   setLoading(false);
@@ -58,73 +77,86 @@ export default function WorkSpace(){
   const {data,error}=await sb.from("workspaces").insert({name:name.trim(),owner_id:user.id}).select().single();
   if(error){setNotice(error.message);return;}
   const {error:memberError}=await sb.from("workspace_members").insert({workspace_id:data.id,user_id:user.id,role:"owner"});
-  if(memberError){setNotice("Workspace created, but owner membership needs attention: "+memberError.message);return;}
-  setNotice("Workspace created. You are the CEO.");load();
+  if(memberError){setNotice("Workspace created, but CEO membership needs attention: "+memberError.message);return;}
+  setNotice("Company workspace created.");
+  await load(data.id);
  }
  async function createProject(e){
   e.preventDefault();if(!canManage||!projectName.trim())return;
   const {error}=await sb.from("workspace_projects").insert({workspace_id:space.id,name:projectName.trim(),created_by:user.id});
-  if(error)setNotice(error.message);else{setProjectName("");setNotice("Project created.");load();}
+  if(error)setNotice(error.message);else{setProjectName("");setNotice("Project created.");load(space.id);}
  }
  async function createTask(e){
   e.preventDefault();if(!canManage||!taskTitle.trim())return;
   const {error}=await sb.from("workspace_tasks").insert({workspace_id:space.id,title:taskTitle.trim(),project_id:taskProject||null,due_at:taskDue?new Date(taskDue).toISOString():null,priority:taskPriority,created_by:user.id,assigned_to:taskAssignee||user.id});
-  if(error)setNotice(error.message);else{setTaskTitle("");setTaskDue("");setTaskAssignee("");setNotice("Task assigned.");load();}
+  if(error)setNotice(error.message);else{setTaskTitle("");setTaskDue("");setTaskAssignee("");setNotice("Task assigned.");load(space.id);}
  }
  async function updateTask(t){
   const status=t.status==="todo"?"in_progress":t.status==="in_progress"?"done":"todo";
   const {error}=await sb.from("workspace_tasks").update({status,updated_at:new Date().toISOString()}).eq("id",t.id);
-  if(error)setNotice(error.message);else load();
+  if(error)setNotice(error.message);else{setNotice("Task status updated.");load(space.id);}
  }
  async function clock(type){
   const {error}=await sb.from("workspace_attendance").insert({workspace_id:space.id,user_id:user.id,event_type:type});
-  if(error)setNotice(error.message);else{setNotice(type==="clock_in"?"Clocked in.":"Clocked out.");load();}
+  if(error)setNotice(error.message);else{setNotice(type==="clock_in"?"Clocked in.":"Clocked out.");load(space.id);}
  }
  async function announce(){
   const title=window.prompt("Announcement title");if(!title?.trim())return;
   const body=window.prompt("Announcement details");if(!body?.trim())return;
   const {error}=await sb.from("workspace_announcements").insert({workspace_id:space.id,title:title.trim(),body:body.trim(),created_by:user.id});
-  if(error)setNotice(error.message);else{setNotice("Announcement posted.");load();}
+  if(error)setNotice(error.message);else{setNotice("Announcement posted.");load(space.id);}
  }
  async function submitDaily(e){
   e.preventDefault();if(!dailyText.trim())return;
   const today=new Date().toLocaleDateString("en-CA");
   const {error}=await sb.from("workspace_daily_updates").upsert({workspace_id:space.id,user_id:user.id,update_date:today,summary:dailyText.trim(),blockers:blockers.trim()||null,updated_at:new Date().toISOString()},{onConflict:"workspace_id,user_id,update_date"});
-  if(error)setNotice(error.message);else{setDailyText("");setBlockers("");setNotice("Daily update submitted.");load();}
+  if(error)setNotice(error.message);else{setDailyText("");setBlockers("");setNotice("Daily update submitted.");load(space.id);}
  }
  async function requestLeave(e){
   e.preventDefault();if(!leaveStart||!leaveEnd||!leaveReason.trim())return;
   const {error}=await sb.from("workspace_leave_requests").insert({workspace_id:space.id,user_id:user.id,start_date:leaveStart,end_date:leaveEnd,reason:leaveReason.trim()});
-  if(error)setNotice(error.message);else{setLeaveStart("");setLeaveEnd("");setLeaveReason("");setNotice("Leave request submitted.");load();}
+  if(error)setNotice(error.message);else{setLeaveStart("");setLeaveEnd("");setLeaveReason("");setNotice("Leave request submitted.");load(space.id);}
  }
  async function reviewLeave(item,status){
   const {error}=await sb.from("workspace_leave_requests").update({status,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("id",item.id);
-  if(error)setNotice(error.message);else{setNotice("Leave request "+status+".");load();}
+  if(error)setNotice(error.message);else{setNotice("Leave request "+status+".");load(space.id);}
  }
  async function createMeeting(e){
   e.preventDefault();if(!meetingTitle.trim()||!meetingStart)return;
   const {error}=await sb.from("workspace_meetings").insert({workspace_id:space.id,title:meetingTitle.trim(),agenda:meetingAgenda.trim()||null,starts_at:new Date(meetingStart).toISOString(),meeting_url:meetingUrl.trim()||null,created_by:user.id});
-  if(error)setNotice(error.message);else{setMeetingTitle("");setMeetingAgenda("");setMeetingStart("");setMeetingUrl("");setNotice("Meeting scheduled.");load();}
+  if(error)setNotice(error.message);else{setMeetingTitle("");setMeetingAgenda("");setMeetingStart("");setMeetingUrl("");setNotice("Meeting scheduled.");load(space.id);}
  }
  async function sendMessage(e){
   e.preventDefault();if(!chatText.trim())return;
   const {error}=await sb.from("workspace_messages").insert({workspace_id:space.id,user_id:user.id,message:chatText.trim()});
-  if(error)setNotice(error.message);else{setChatText("");load();}
+  if(error)setNotice(error.message);else{setChatText("");load(space.id);}
  }
  async function addMember(e){
   e.preventDefault();if(!isCEO||!newMemberId.trim())return;
   const {error}=await sb.from("workspace_members").insert({workspace_id:space.id,user_id:newMemberId.trim(),role:newMemberRole});
-  if(error)setNotice(error.message);else{setNewMemberId("");setNotice("Team member added.");load();}
+  if(error)setNotice(error.message);else{setNewMemberId("");setNotice("Member added. Assign the employee to a manager below.");load(space.id);}
  }
  async function changeMemberRole(member,nextRole){
   if(!isCEO||member.role==="owner")return;
-  const {error}=await sb.from("workspace_members").update({role:nextRole}).eq("id",member.id);
-  if(error)setNotice(error.message);else{setNotice("Team role updated.");load();}
+  const {error}=await sb.from("workspace_members").update({role:nextRole,manager_id:null}).eq("id",member.id);
+  if(error)setNotice(error.message);else{setNotice("Member role updated.");load(space.id);}
+ }
+ async function assignManager(member,managerId){
+  if(!isCEO||member.role!=="member")return;
+  const {error}=await sb.from("workspace_members").update({manager_id:managerId||null}).eq("id",member.id);
+  if(error)setNotice(error.message);else{setNotice("Employee reporting manager updated.");load(space.id);}
+ }
+ async function setMemberName(member){
+  if(!isCEO||member.role==="owner")return;
+  const value=window.prompt("Enter this member's display name",member.display_name||"");
+  if(value===null)return;
+  const {error}=await sb.from("workspace_members").update({display_name:value.trim()||null}).eq("id",member.id);
+  if(error)setNotice(error.message);else{setNotice("Member name updated.");load(space.id);}
  }
  async function removeMember(member){
   if(!isCEO||member.role==="owner"||!window.confirm("Remove this member from the workspace?"))return;
   const {error}=await sb.from("workspace_members").delete().eq("id",member.id);
-  if(error)setNotice(error.message);else{setNotice("Member removed.");load();}
+  if(error)setNotice(error.message);else{setNotice("Member removed.");load(space.id);}
  }
  async function uploadDocument(e){
   e.preventDefault();if(!docFile||!canManage)return;
@@ -134,7 +166,7 @@ export default function WorkSpace(){
   if(uploadError){setNotice(uploadError.message);return;}
   const {error}=await sb.from("workspace_documents").insert({workspace_id:space.id,name:docFile.name,storage_path:path,mime_type:docFile.type||null,size_bytes:docFile.size,uploaded_by:user.id});
   if(error){await sb.storage.from("workspace-documents").remove([path]);setNotice(error.message);return;}
-  setDocFile(null);setNotice("Document uploaded.");load();
+  setDocFile(null);setNotice("Document uploaded.");load(space.id);
  }
  async function downloadDocument(doc){
   const {data,error}=await sb.storage.from("workspace-documents").createSignedUrl(doc.storage_path,60);
@@ -145,39 +177,74 @@ export default function WorkSpace(){
   const {error:storageError}=await sb.storage.from("workspace-documents").remove([doc.storage_path]);
   if(storageError){setNotice(storageError.message);return;}
   const {error}=await sb.from("workspace_documents").delete().eq("id",doc.id);
-  if(error)setNotice(error.message);else{setNotice("Document deleted.");load();}
+  if(error)setNotice(error.message);else{setNotice("Document deleted.");load(space.id);}
  }
 
+ const taskPanel=(editable)=> <section className="panel-card"><div className="panel-head"><div><h3>{editable?"Project tasks":"My assigned tasks"}</h3><p>{editable?"Track team delivery and update task progress.":"Your responsibilities and deadlines."}</p></div><span className="tag tag-active">{tasks.length} total</span></div>{editable&&<form className="inline-form" onSubmit={createTask}><input placeholder="Task title" value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} required/><select value={taskProject} onChange={e=>setTaskProject(e.target.value)}><option value="">No project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><select value={taskAssignee} onChange={e=>setTaskAssignee(e.target.value)}><option value="">Assign to me</option>{members.filter(m=>m.role==="member"||m.role==="manager").map(m=><option key={m.user_id} value={m.user_id}>{nameOf(m)} · {roleName(m.role)}</option>)}</select><select value={taskPriority} onChange={e=>setTaskPriority(e.target.value)}><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select><input type="datetime-local" value={taskDue} onChange={e=>setTaskDue(e.target.value)}/><button className="btn btn-primary">Assign task</button></form>}{tasks.length===0?<div className="empty-state">No tasks are available in this section yet.</div>:tasks.map(t=><div className="entry-row" key={t.id}><div className="entry-text"><b>{t.title}</b><small>{projects.find(p=>p.id===t.project_id)?.name||"General"} · {t.priority||"normal"} priority · Due {t.due_at?new Date(t.due_at).toLocaleDateString():"not set"} · {shortId(t.assigned_to)}</small></div><button className="tag tag-active" onClick={()=>updateTask(t)}>{(t.status||"todo").replace("_"," ")}</button></div>)}</section>;
+
+ const updatePanel=(canSubmit)=> <section className="panel-card"><div className="panel-head"><div><h3>{canSubmit?"My daily update":"Employee progress reports"}</h3><p>{canSubmit?"Share completed work and any blockers.":"Review the latest reports from your team."}</p></div></div>{canSubmit&&<form className="inline-form" onSubmit={submitDaily}><textarea placeholder="What did you complete today?" value={dailyText} onChange={e=>setDailyText(e.target.value)} required/><textarea placeholder="Any blockers or support needed?" value={blockers} onChange={e=>setBlockers(e.target.value)}/><button className="btn btn-primary">Submit daily update</button></form>}{updates.length===0?<div className="empty-state">No daily updates submitted yet.</div>:updates.map(u=><article className="announcement" key={u.id}><b>{u.user_id===user.id?"Your update":nameOf(members.find(m=>m.user_id===u.user_id)||{user_id:u.user_id})} · {new Date(u.update_date+"T00:00:00").toLocaleDateString()}</b><p>{u.summary}</p>{u.blockers&&<small>Blockers: {u.blockers}</small>}</article>)}</section>;
+
+ const leavePanel=(canRequest,canReview)=> <section className="panel-card"><div className="panel-head"><div><h3>{canRequest?"My leave requests":"Team leave approvals"}</h3><p>{canRequest?"Request time off and track its status.":"Review leave requests from your team."}</p></div></div>{canRequest&&<form className="inline-form" onSubmit={requestLeave}><input type="date" value={leaveStart} onChange={e=>setLeaveStart(e.target.value)} required/><input type="date" value={leaveEnd} min={leaveStart||undefined} onChange={e=>setLeaveEnd(e.target.value)} required/><input placeholder="Reason for leave" value={leaveReason} onChange={e=>setLeaveReason(e.target.value)} required/><button className="btn btn-primary">Request leave</button></form>}{leaves.length===0?<div className="empty-state">No leave requests.</div>:leaves.map(l=><div className="entry-row" key={l.id}><div className="entry-text"><b>{nameOf(members.find(m=>m.user_id===l.user_id)||{user_id:l.user_id})} · {l.start_date} to {l.end_date}</b><small>{l.reason}</small></div><div className="heading-actions"><span className="tag tag-active">{l.status}</span>{canReview&&l.status==="pending"&&<><button className="btn btn-secondary" onClick={()=>reviewLeave(l,"approved")}>Approve</button><button className="btn btn-secondary" onClick={()=>reviewLeave(l,"rejected")}>Reject</button></>}</div></div>)}</section>;
+
+ const teamProgress=<section className="panel-card"><div className="panel-head"><div><h3>Employee progress</h3><p>Monitor work status for employees assigned to this management team.</p></div><span className="tag tag-active">{visibleEmployees.length} employees</span></div>{visibleEmployees.length===0?<div className="empty-state">No employees assigned to this manager yet. The CEO can assign employees from the CEO Portal.</div>:visibleEmployees.map(m=>{const personTasks=tasks.filter(t=>t.assigned_to===m.user_id);const personUpdates=updates.filter(u=>u.user_id===m.user_id);const personAttendance=attendance.filter(a=>a.user_id===m.user_id);return <article className="employee-progress-card" key={m.id}><div className="employee-avatar">{(m.display_name||m.user_id).slice(0,1).toUpperCase()}</div><div className="employee-progress-main"><b>{nameOf(m)}</b><small>{m.job_title||"Employee"} · {m.department||"Unassigned department"}</small><div className="employee-progress-stats"><span>{personTasks.filter(t=>t.status==="done").length}/{personTasks.length} tasks done</span><span>{personUpdates.length} reports</span><span>{personAttendance.length} attendance events</span></div>{personUpdates[0]&&<p>{personUpdates[0].summary}</p>}{personUpdates[0]?.blockers&&<small className="employee-blocker">Blocker: {personUpdates[0].blockers}</small>}</div></article>;})}</section>;
+
+ const sharedPanels=<><div className="work-columns"><section className="panel-card"><div className="panel-head"><div><h3>Meetings</h3><p>Company and team schedule.</p></div></div>{canManage&&<form className="inline-form" onSubmit={createMeeting}><input placeholder="Meeting title" value={meetingTitle} onChange={e=>setMeetingTitle(e.target.value)} required/><input type="datetime-local" value={meetingStart} onChange={e=>setMeetingStart(e.target.value)} required/><input placeholder="Agenda (optional)" value={meetingAgenda} onChange={e=>setMeetingAgenda(e.target.value)}/><input placeholder="Meeting link (optional)" value={meetingUrl} onChange={e=>setMeetingUrl(e.target.value)}/><button className="btn btn-primary">Schedule</button></form>}{meetings.length===0?<div className="empty-state">No meetings scheduled.</div>:meetings.map(m=><article className="announcement" key={m.id}><b>{m.title}</b><p>{fmt(m.starts_at)}{m.agenda?" · "+m.agenda:""}</p>{m.meeting_url&&<a href={m.meeting_url} target="_blank" rel="noreferrer">Open meeting link ↗</a>}</article>)}</section>
+ <section className="panel-card"><div className="panel-head"><div><h3>Shared company documents</h3><p>Files available to workspace members.</p></div></div>{canManage&&<form className="inline-form" onSubmit={uploadDocument}><input type="file" onChange={e=>setDocFile(e.target.files?.[0]||null)} required/><button className="btn btn-primary" disabled={!docFile}>Upload document</button></form>}{documents.length===0?<div className="empty-state">No shared documents yet.</div>:documents.map(d=><div className="entry-row" key={d.id}><div className="entry-text"><b>{d.name}</b><small>{(d.size_bytes/1024/1024).toFixed(2)} MB · {fmt(d.created_at)}</small></div><div className="heading-actions"><button className="btn btn-secondary" onClick={()=>downloadDocument(d)}>Open</button>{canManage&&<button className="btn btn-secondary" onClick={()=>deleteDocument(d)}>Delete</button>}</div></div>)}</section></div>
+ <div className="work-columns"><section className="panel-card"><div className="panel-head"><div><h3>Company announcements</h3><p>Important updates from leadership.</p></div>{canManage&&<button className="text-action" onClick={announce}>＋ Post</button>}</div>{announcements.length===0?<div className="empty-state">No announcements posted.</div>:announcements.map(a=><article className="announcement" key={a.id}><b>{a.title}</b><p>{a.body}</p><small>{fmt(a.created_at)}</small></article>)}</section>
+ <section className="panel-card"><div className="panel-head"><div><h3>Team chat</h3><p>Workspace-wide team conversation.</p></div><button className="text-action" onClick={()=>load(space.id)}>Refresh</button></div><div className="work-chat-list">{messages.map(m=><article className="announcement" key={m.id}><b>{m.user_id===user.id?"You":nameOf(members.find(x=>x.user_id===m.user_id)||{user_id:m.user_id})}</b><p>{m.message}</p><small>{fmt(m.created_at)}</small></article>)}</div><form className="inline-form" onSubmit={sendMessage}><input placeholder="Write a team message…" value={chatText} onChange={e=>setChatText(e.target.value)} required/><button className="btn btn-primary">Send</button></form></section></div></>;
+
  if(loading)return <div className="page-content"><div className="skeleton hero-skeleton"/></div>;
- return <div className="page-content">
-  <div className="content-heading"><div><div className="eyebrow">ONE SPACE FOR TEAMS</div><h2>Work Space</h2><p>Company operations, team delivery and daily work in one place.</p></div>{space&&<span className="tag tag-active">{roleName(role).toUpperCase()}</span>}</div>
-  {notice&&<div className="toast-note">{notice}<button onClick={()=>setNotice("")}>×</button></div>}
-  {!space?<section className="panel-card create-workspace"><div className="empty-symbol">▦</div><h2>Your company workspace starts here.</h2><p>Create your organisation workspace. Your account becomes its CEO.</p><button className="btn btn-primary" onClick={createWorkspace}>＋ Create Work Space</button></section>:<>
-   <section className="work-hero"><div><div className="eyebrow light">YOUR ORGANISATION · {roleName(role).toUpperCase()}</div><h1>{space.name}</h1><p>Plan projects, assign responsibilities and keep the whole team aligned.</p></div><div className="work-hero-actions"><button className="btn btn-light" onClick={()=>clock("clock_in")}>Clock in</button><button className="btn btn-glass" onClick={()=>clock("clock_out")}>Clock out</button></div></section>
-   <div className="stats-row">{[["▦","PROJECTS",projects.length,"Company workstreams","purple"],["✓","OPEN TASKS",tasks.filter(t=>t.status!=="done").length,"Assigned or in progress","blue"],["◉","COMPLETED",tasks.filter(t=>t.status==="done").length,"Tasks finished","green"],["♙","TEAM MEMBERS",members.length,"People in this workspace","orange"]].map(([i,l,n,s,c])=><div className="metric-card" key={l}><span className={"metric-icon "+c}>{i}</span><div><small>{l}</small><strong>{n}</strong><em>{s}</em></div></div>)}</div>
+ if(!user)return <div className="page-content"><section className="panel-card"><h2>Sign in to Work Space</h2><p>Your company portal requires an authenticated ONE SPACE account.</p><a className="btn btn-primary" href="/login">Go to login</a></section></div>;
+ if(!space)return <div className="page-content"><section className="panel-card create-workspace"><div className="empty-symbol">▦</div><h2>Create your company workspace</h2><p>Your account will become the CEO of this company workspace.</p><button className="btn btn-primary" onClick={createWorkspace}>＋ Create Work Space</button></section></div>;
 
-   {isCEO&&<section className="panel-card"><div className="panel-head"><div><h3>Company team & roles</h3><p>CEO controls membership and role assignments. Managers lead work; employees work on assigned tasks.</p></div></div>
-    <form className="inline-form" onSubmit={addMember}><input aria-label="Existing user account ID" placeholder="Existing user's account UUID" value={newMemberId} onChange={e=>setNewMemberId(e.target.value)} required/><select value={newMemberRole} onChange={e=>setNewMemberRole(e.target.value)}><option value="manager">Manager</option><option value="member">Employee</option></select><button className="btn btn-primary">＋ Add member</button></form>
-    <div className="empty-state">For now, adding an existing account requires its Supabase user UUID. Email invitations will be added in the next Work Space update.</div>
-    {members.map(m=><div className="entry-row" key={m.id}><div className="entry-text"><b>{m.user_id===user.id?"You":m.user_id.slice(0,8)+"…"+m.user_id.slice(-4)}</b><small>Member ID · joined {fmt(m.joined_at)}</small></div><div className="heading-actions">{m.role==="owner"?<span className="tag tag-active">CEO</span>:<><select aria-label="Member role" value={m.role} onChange={e=>changeMemberRole(m,e.target.value)}><option value="manager">Manager</option><option value="member">Employee</option></select><button className="btn btn-secondary" onClick={()=>removeMember(m)}>Remove</button></>}</div></div>)}
-   </section>}
+ const sectionOptions=isCEO?[["ceo","CEO Portal","▦"],["manager","Manager Portal","◈"],["employee","Employee Portal","♙"]]:isManager?[["manager","Manager Portal","◈"],["employee","Employee Portal","♙"]]:[["employee","Employee Portal","♙"]];
+ const activeTitle=section==="ceo"?"CEO COMMAND CENTRE":section==="manager"?"MANAGER WORKSPACE":"EMPLOYEE WORKSPACE";
+ return <div className="page-content work-portal-page">
+  <div className="work-portal-top"><div><div className="eyebrow">ONE SPACE · COMPANY OPERATIONS</div><h1>{space.name}</h1><p>Three connected work environments. One secure company workspace.</p></div>{spaces.length>1&&<label className="workspace-switcher">Company<select value={space.id} onChange={e=>load(e.target.value)}>{spaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select></label>}</div>
+  <div className="work-portal-access"><div><small>YOUR SIGNED-IN ROLE</small><b>{roleName(role)}</b><span>{myName}</span></div><div className="work-portal-access-note">Your access is verified from your company membership.</div></div>
+  <nav className="work-section-switcher" aria-label="Work Space sections">{sectionOptions.map(([id,label,icon])=><button key={id} className={section===id?"active":""} onClick={()=>setSection(id)}><span>{icon}</span>{label}</button>)}</nav>
+  {notice&&<div className="toast-note" role="status">{notice}<button onClick={()=>setNotice("")}>×</button></div>}
 
-   <div className="content-heading"><div><div className="eyebrow">PROJECT MANAGEMENT</div><h2>Projects & tasks</h2><p>{canManage?"Create projects and assign work to your team.":"Your assigned tasks and current progress."}</p></div>{canManage&&<button className="btn btn-secondary" onClick={()=>document.getElementById("work-project-form")?.scrollIntoView({behavior:"smooth"})}>＋ New project</button>}</div>
-   {canManage&&<form id="work-project-form" className="inline-form" onSubmit={createProject}><input placeholder="New project name" value={projectName} onChange={e=>setProjectName(e.target.value)} required/><button className="btn btn-primary">Create project</button></form>}
-   {canManage&&<form className="inline-form" onSubmit={createTask}><input placeholder="Task title" value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} required/><select value={taskProject} onChange={e=>setTaskProject(e.target.value)}><option value="">No project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><select value={taskAssignee} onChange={e=>setTaskAssignee(e.target.value)}><option value="">Assign to me</option>{members.filter(m=>m.role!=="owner").map(m=><option key={m.user_id} value={m.user_id}>{m.user_id.slice(0,8)} · {roleName(m.role)}</option>)}</select><select value={taskPriority} onChange={e=>setTaskPriority(e.target.value)}><option value="normal">Normal priority</option><option value="high">High priority</option><option value="low">Low priority</option></select><input type="datetime-local" value={taskDue} onChange={e=>setTaskDue(e.target.value)}/><button className="btn btn-primary">Assign task</button></form>}
-   <div className="work-columns"><section className="panel-card"><div className="panel-head"><div><h3>Projects</h3><p>Active company workstreams.</p></div></div>{projects.length===0?<div className="empty-state">No projects yet.</div>:projects.map(p=><div className="project-row" key={p.id}><span className="project-dot"/><div><b>{p.name}</b><small>{(p.status||"active").replace("_"," ")}</small></div><span className="tag tag-active">{tasks.filter(t=>t.project_id===p.id).length} tasks</span></div>)}</section>
-    <section className="panel-card"><div className="panel-head"><div><h3>{canManage?"Team tasks":"My assigned tasks"}</h3><p>Update progress using the status control.</p></div></div>{tasks.length===0?<div className="empty-state">No tasks to display.</div>:tasks.map(t=><div className="entry-row" key={t.id}><div className="entry-text"><b>{t.title}</b><small>{projects.find(p=>p.id===t.project_id)?.name||"General"} · {t.priority||"normal"} priority · Due {t.due_at?new Date(t.due_at).toLocaleDateString():"not set"}</small></div><button className="tag tag-active" onClick={()=>updateTask(t)}>{(t.status||"todo").replace("_"," ")}</button></div>)}</section></div>
+  {section==="ceo"&&isCEO&&<div className="work-portal-section ceo-portal">
+   <section className="work-portal-hero ceo-hero"><div><span>CEO · EXECUTIVE VIEW</span><h2>Company command centre</h2><p>One view of people, projects, delivery and company operations.</p></div><div className="work-hero-mark">CEO</div></section>
+   <div className="stats-row">{[["TEAM MEMBERS",members.length,"People in this company","purple"],["ACTIVE PROJECTS",projects.filter(p=>p.status!=="completed").length,"Company workstreams","blue"],["OPEN TASKS",openTasks.length,"Still in progress","orange"],["COMPLETED TASKS",completedTasks.length,"Delivery completed","green"]].map(([label,value,sub,color])=><div className="metric-card" key={label}><span className={"metric-icon "+color}>◈</span><div><small>{label}</small><strong>{value}</strong><em>{sub}</em></div></div>)}</div>
+   <div className="work-columns"><section className="panel-card"><div className="panel-head"><div><h3>Company structure</h3><p>CEO, managers and employees in this workspace.</p></div></div><div className="role-summary-grid"><div><b>{members.filter(m=>m.role==="owner"||m.role==="admin").length}</b><small>CEO / Admin</small></div><div><b>{managerMembers.length}</b><small>Managers</small></div><div><b>{employeeMembers.length}</b><small>Employees</small></div></div></section>
+    <section className="panel-card"><div className="panel-head"><div><h3>Delivery overview</h3><p>Company task completion snapshot.</p></div></div><div className="delivery-bar"><span style={{width:(tasks.length?Math.round(completedTasks.length/tasks.length*100):0)+"%"}}/></div><div className="delivery-caption"><b>{tasks.length?Math.round(completedTasks.length/tasks.length*100):0}% completed</b><span>{completedTasks.length} of {tasks.length} tasks</span></div><p className="muted">Use the Manager and Employee portals above to inspect the operational detail.</p></section></div>
+   <section className="panel-card"><div className="panel-head"><div><h3>Company people & access</h3><p>Add existing accounts, assign roles and connect employees to their reporting manager.</p></div></div>
+    <form className="inline-form" onSubmit={addMember}><input aria-label="Existing user account ID" placeholder="Existing user's Supabase account UUID" value={newMemberId} onChange={e=>setNewMemberId(e.target.value)} required/><select value={newMemberRole} onChange={e=>setNewMemberRole(e.target.value)}><option value="manager">Manager</option><option value="member">Employee</option></select><button className="btn btn-primary">＋ Add member</button></form>
+    <div className="empty-state">Email invitations and automated onboarding will be added in the next integration phase. For now, add an existing authenticated account by its UUID.</div>
+    {members.map(m=><div className="entry-row member-admin-row" key={m.id}><div className="entry-text"><b>{nameOf(m)}</b><small>{roleName(m.role)} · {m.department||"No department"} · Joined {fmt(m.joined_at)}</small><small>Account ID: {m.user_id}</small></div><div className="member-admin-actions">{m.role==="owner"?<span className="tag tag-active">Company CEO</span>:<><button className="btn btn-secondary" onClick={()=>setMemberName(m)}>Edit name</button><select aria-label="Member role" value={m.role} onChange={e=>changeMemberRole(m,e.target.value)}><option value="manager">Manager</option><option value="member">Employee</option></select>{m.role==="member"&&<select aria-label="Reporting manager" value={m.manager_id||""} onChange={e=>assignManager(m,e.target.value)}><option value="">No manager assigned</option>{managerMembers.map(manager=><option key={manager.user_id} value={manager.user_id}>{nameOf(manager)}</option>)}</select>}<button className="btn btn-secondary" onClick={()=>removeMember(m)}>Remove</button></>}</div></div>)}
+   </section>
+   <div className="work-columns">{taskPanel(true)}{updatePanel(false)}</div>
+   {leavePanel(false,true)}
+   {sharedPanels}
+  </div>}
 
-   <div className="work-columns"><section className="panel-card"><div className="panel-head"><div><h3>Daily work updates</h3><p>Employees submit progress and blockers; managers review the team.</p></div></div><form className="inline-form" onSubmit={submitDaily}><textarea placeholder="What did you complete today?" value={dailyText} onChange={e=>setDailyText(e.target.value)} required/><textarea placeholder="Any blockers or support needed? (optional)" value={blockers} onChange={e=>setBlockers(e.target.value)}/><button className="btn btn-primary">Submit daily update</button></form>{updates.length===0?<div className="empty-state">No daily updates submitted yet.</div>:updates.map(u=><article className="announcement" key={u.id}><b>{u.user_id===user.id?"Your update":u.user_id.slice(0,8)+"…"} · {new Date(u.update_date+"T00:00:00").toLocaleDateString()}</b><p>{u.summary}</p>{u.blockers&&<small>Blockers: {u.blockers}</small>}</article>)}</section>
-    <section className="panel-card"><div className="panel-head"><div><h3>Leave & time off</h3><p>Submit requests and track approval.</p></div></div><form className="inline-form" onSubmit={requestLeave}><input type="date" value={leaveStart} onChange={e=>setLeaveStart(e.target.value)} required/><input type="date" value={leaveEnd} min={leaveStart||undefined} onChange={e=>setLeaveEnd(e.target.value)} required/><input placeholder="Reason for leave" value={leaveReason} onChange={e=>setLeaveReason(e.target.value)} required/><button className="btn btn-primary">Request leave</button></form>{leaves.length===0?<div className="empty-state">No leave requests.</div>:leaves.map(l=><div className="entry-row" key={l.id}><div className="entry-text"><b>{l.start_date} to {l.end_date}</b><small>{l.reason}</small></div><div className="heading-actions"><span className="tag tag-active">{l.status}</span>{canManage&&l.status==="pending"&&<><button className="btn btn-secondary" onClick={()=>reviewLeave(l,"approved")}>Approve</button><button className="btn btn-secondary" onClick={()=>reviewLeave(l,"rejected")}>Reject</button></>}</div></div>)}</section></div>
+  {section==="manager"&&canManage&&<div className="work-portal-section manager-portal">
+   <section className="work-portal-hero manager-hero"><div><span>MANAGER · TEAM OPERATIONS</span><h2>Lead your team. Deliver the work.</h2><p>Manage assigned employees, projects, deadlines and daily progress.</p></div><div className="work-hero-mark">MGR</div></section>
+   <div className="stats-row">{[["MY EMPLOYEES",visibleEmployees.length,"People reporting to you","purple"],["OPEN TASKS",openTasks.length,"Tasks still in progress","blue"],["COMPLETED",completedTasks.length,"Tasks delivered","green"],["PENDING LEAVE",leaves.filter(l=>l.status==="pending").length,"Requests to review","orange"]].map(([label,value,sub,color])=><div className="metric-card" key={label}><span className={"metric-icon "+color}>◈</span><div><small>{label}</small><strong>{value}</strong><em>{sub}</em></div></div>)}</div>
+   <div className="work-columns">{taskPanel(true)}{teamProgress}</div>
+   <div className="work-columns">{updatePanel(false)}{leavePanel(false,true)}</div>
+   {sharedPanels}
+  </div>}
 
-   <div className="work-columns"><section className="panel-card"><div className="panel-head"><div><h3>Meetings</h3><p>Shared team schedule.</p></div></div>{canManage&&<form className="inline-form" onSubmit={createMeeting}><input placeholder="Meeting title" value={meetingTitle} onChange={e=>setMeetingTitle(e.target.value)} required/><input type="datetime-local" value={meetingStart} onChange={e=>setMeetingStart(e.target.value)} required/><input placeholder="Agenda (optional)" value={meetingAgenda} onChange={e=>setMeetingAgenda(e.target.value)}/><input placeholder="Meeting link (optional)" value={meetingUrl} onChange={e=>setMeetingUrl(e.target.value)}/><button className="btn btn-primary">Schedule</button></form>}{meetings.length===0?<div className="empty-state">No meetings scheduled.</div>:meetings.map(m=><article className="announcement" key={m.id}><b>{m.title}</b><p>{fmt(m.starts_at)}{m.agenda?" · "+m.agenda:""}</p>{m.meeting_url&&<a href={m.meeting_url} target="_blank" rel="noreferrer">Open meeting link ↗</a>}</article>)}</section>
-    <section className="panel-card"><div className="panel-head"><div><h3>Shared company documents</h3><p>Private team files visible only to workspace members.</p></div></div>{canManage&&<form className="inline-form" onSubmit={uploadDocument}><input type="file" onChange={e=>setDocFile(e.target.files?.[0]||null)} required/><button className="btn btn-primary" disabled={!docFile}>Upload document</button></form>}{documents.length===0?<div className="empty-state">No shared documents yet.</div>:documents.map(d=><div className="entry-row" key={d.id}><div className="entry-text"><b>{d.name}</b><small>{(d.size_bytes/1024/1024).toFixed(2)} MB · {fmt(d.created_at)}</small></div><div className="heading-actions"><button className="btn btn-secondary" onClick={()=>downloadDocument(d)}>Open</button>{canManage&&<button className="btn btn-secondary" onClick={()=>deleteDocument(d)}>Delete</button>}</div></div>)}</section></div>
+  {section==="employee"&&canViewEmployeeMonitor&&<div className="work-portal-section employee-monitor-portal">
+   <section className="work-portal-hero employee-monitor-hero"><div><span>{isCEO?"CEO · EMPLOYEE OVERSIGHT":"MANAGER · EMPLOYEE OVERSIGHT"}</span><h2>Employee workspace monitor</h2><p>Review each employee's assigned tasks, reports, blockers and attendance.</p></div><div className="work-hero-mark">TEAM</div></section>
+   <div className="stats-row">{[["EMPLOYEES",visibleEmployees.length,"In your reporting scope","purple"],["OPEN TASKS",openTasks.length,"Assigned work not finished","blue"],["DAILY REPORTS",updates.length,"Submitted progress reports","green"],["ATTENDANCE EVENTS",attendance.length,"Recent clock activity","orange"]].map(([label,value,sub,color])=><div className="metric-card" key={label}><span className={"metric-icon "+color}>◈</span><div><small>{label}</small><strong>{value}</strong><em>{sub}</em></div></div>)}</div>
+   {teamProgress}
+   <div className="work-columns">{taskPanel(false)}{updatePanel(false)}</div>
+   {leavePanel(false,true)}
+   <section className="panel-card"><div className="panel-head"><div><h3>Attendance monitor</h3><p>Recent employee clock-in and clock-out activity.</p></div></div>{attendance.length===0?<div className="empty-state">No attendance activity yet.</div>:attendance.map(a=><div className="entry-row" key={a.id}><div className="entry-text"><b>{nameOf(members.find(m=>m.user_id===a.user_id)||{user_id:a.user_id})} · {a.event_type.replace("_"," ")}</b><small>{fmt(a.created_at)}</small></div><span className="tag tag-active">{a.event_type==="clock_in"?"Clock in":"Clock out"}</span></div>)}</section>
+   {sharedPanels}
+  </div>}
 
-   <div className="work-columns"><section className="panel-card"><div className="panel-head"><div><h3>Team announcements</h3><p>Important company updates.</p></div>{canManage&&<button className="text-action" onClick={announce}>＋ Post</button>}</div>{announcements.length===0?<div className="empty-state">No announcements posted.</div>:announcements.map(a=><article className="announcement" key={a.id}><b>{a.title}</b><p>{a.body}</p><small>{fmt(a.created_at)}</small></article>)}</section>
-    <section className="panel-card"><div className="panel-head"><div><h3>Team chat</h3><p>Basic workspace-wide text channel.</p></div><button className="text-action" onClick={load}>Refresh</button></div><div className="work-chat-list">{messages.map(m=><article className="announcement" key={m.id}><b>{m.user_id===user.id?"You":m.user_id.slice(0,8)+"…"}</b><p>{m.message}</p><small>{fmt(m.created_at)}</small></article>)}</div><form className="inline-form" onSubmit={sendMessage}><input placeholder="Write a team message…" value={chatText} onChange={e=>setChatText(e.target.value)} required/><button className="btn btn-primary">Send</button></form></section></div>
-
-   <section className="panel-card"><div className="panel-head"><div><h3>Attendance</h3><p>Recent check-in and check-out activity.</p></div></div>{attendance.length===0?<div className="empty-state">No attendance records yet.</div>:attendance.map(a=><div className="entry-row" key={a.id}><div className="entry-text"><b>{a.user_id===user.id?"You":a.user_id.slice(0,8)+"…"} · {a.event_type.replace("_"," ")}</b><small>{fmt(a.created_at)}</small></div><span className="tag tag-active">{a.event_type==="clock_in"?"Start":a.event_type==="clock_out"?"End":"Leave"}</span></div>)}</section>
-  </>}
+  {section==="employee"&&!canViewEmployeeMonitor&&<div className="work-portal-section employee-portal">
+   <section className="work-portal-hero employee-hero"><div><span>EMPLOYEE · MY WORKSPACE</span><h2>Good work starts with clarity.</h2><p>Your tasks, working hours, daily updates and team information.</p></div><div className="work-hero-mark">ME</div></section>
+   <div className="stats-row">{[["MY TASKS",tasks.length,"Assigned to your account","purple"],["TO DO",tasks.filter(t=>t.status==="todo").length,"Waiting to start","blue"],["IN PROGRESS",tasks.filter(t=>t.status==="in_progress").length,"Currently working on","orange"],["COMPLETED",completedTasks.length,"Successfully finished","green"]].map(([label,value,sub,color])=><div className="metric-card" key={label}><span className={"metric-icon "+color}>◈</span><div><small>{label}</small><strong>{value}</strong><em>{sub}</em></div></div>)}</div>
+   <section className="panel-card"><div className="panel-head"><div><h3>Attendance & working hours</h3><p>Record your daily start and finish time.</p></div><div className="heading-actions"><button className="btn btn-primary" onClick={()=>clock("clock_in")}>Clock in</button><button className="btn btn-secondary" onClick={()=>clock("clock_out")}>Clock out</button></div></div>{attendance.filter(a=>a.user_id===user.id).slice(0,8).map(a=><div className="entry-row" key={a.id}><div className="entry-text"><b>{a.event_type.replace("_"," ")}</b><small>{fmt(a.created_at)}</small></div></div>)}</section>
+   {taskPanel(false)}
+   <div className="work-columns">{updatePanel(true)}{leavePanel(true,false)}</div>
+   {sharedPanels}
+  </div>}
  </div>;
 }
