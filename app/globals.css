@@ -128,3 +128,13 @@
  .role-summary-grid b{font-size:18px}
  .employee-progress-stats{gap:5px}
 }
+
+/* Work Space project delivery and performance review cards */
+.work-portal-section .entry-row select{border:1px solid #e5e6ef;border-radius:8px;padding:8px 10px;background:#fff;color:#555b70;font-size:9px;font-weight:700;max-width:145px}
+.work-portal-section .inline-form input[type="date"]{min-width:140px}
+.work-portal-section .inline-form textarea{min-height:72px;resize:vertical}
+.work-portal-section .announcement small{display:block;margin-top:6px;line-height:1.5}
+.work-portal-section .announcement p{white-space:pre-wrap}
+@media(max-width:760px){
+ .work-portal-section .entry-row select{max-width:none}
+}
