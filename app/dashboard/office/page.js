@@ -53,6 +53,12 @@ export default function OfficePage(){
   if(result.error){setNotice(result.error.message);return;}
   setActive(result.data.id);setNotice("Saved to "+(scope==="work"?"company":"your personal")+" ONE Drive.");await loadListOnly();
  }
+ async function deleteActive(){
+  if(!active||!window.confirm("Delete this office file permanently?"))return;
+  const {error}=await sb.from("office_files").delete().eq("id",active);
+  if(error){setNotice(error.message);return;}
+  setNotice("File deleted.");newFile(type);await loadListOnly();
+ }
  async function loadListOnly(){
   let q=sb.from("office_files").select("*").order("updated_at",{ascending:false});
   q=scope==="work"?q.eq("workspace_id",workspace.id):q.eq("owner_id",user.id).is("workspace_id",null);
@@ -81,7 +87,7 @@ export default function OfficePage(){
     <div className="office-file-list">{filtered.length===0?<div className="office-empty">No saved {type==="doc"?"documents":type==="sheet"?"spreadsheets":"presentations"} yet. Create one to get started.</div>:filtered.map(file=><button className={"office-file-row "+(active===file.id?"selected":"")} key={file.id} onClick={()=>openFile(file)}><span className={"office-file-icon "+file.app_type}>{TYPES.find(x=>x[0]===file.app_type)?.[2]}</span><span><b>{file.title}</b><small>{fileLabel(file.app_type)} · {new Date(file.updated_at).toLocaleDateString()}</small></span></button>)}</div>
    </aside>
    <section className="office-editor panel-card">
-    <div className="office-editor-top"><div><div className="eyebrow">{fileLabel(type).toUpperCase()}</div><input className="office-title-input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="File name" disabled={!canEdit}/><small>{active?"Saved file":"New file"} · {scope==="work"?"Company space":"Personal space"}</small></div><div className="office-toolbar"><button className="btn btn-secondary" onClick={downloadFile}>↓ Export</button><button className="btn btn-secondary" onClick={printFile}>Print</button><button className="btn btn-primary" onClick={saveFile} disabled={busy||!canEdit}>{busy?"Saving…":"Save"}</button></div></div>
+    <div className="office-editor-top"><div><div className="eyebrow">{fileLabel(type).toUpperCase()}</div><input className="office-title-input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="File name" disabled={!canEdit}/><small>{active?"Saved file":"New file"} · {scope==="work"?"Company space":"Personal space"}</small></div><div className="office-toolbar"><button className="btn btn-secondary" onClick={downloadFile}>↓ Export</button><button className="btn btn-secondary" onClick={printFile}>Print</button>{active&&canEdit&&<button className="btn btn-secondary" onClick={deleteActive}>Delete</button>}<button className="btn btn-primary" onClick={saveFile} disabled={busy||!canEdit}>{busy?"Saving…":"Save"}</button></div></div>
     <div className="office-type-tabs">{TYPES.map(([id,label])=><button key={id} className={type===id?"selected":""} onClick={()=>newFile(id)}>{label}</button>)}</div>
     {!canEdit&&<div className="office-readonly">You can view this file, but only its creator or a company manager can edit it.</div>}
     {type==="doc"&&<div className="office-doc-editor"><div className="office-format-bar"><span>Normal text</span><span>B</span><span><i>I</i></span><span>U</span><span>• List</span><span>↔ Align</span><small>Simple text editor</small></div><textarea value={content.body||""} onChange={e=>setContent(old=>({...old,body:e.target.value}))} placeholder="Start writing your document…" disabled={!canEdit}/><div className="office-editor-foot">Your writing is saved when you press Save.</div></div>}
