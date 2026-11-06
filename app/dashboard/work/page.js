@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useState} from "react";
 import {getSupabase} from "@/lib/supabase";
 
 const roleName=(role)=>role==="owner"||role==="admin"?"CEO":role==="manager"?"Manager":"Employee";
@@ -8,7 +8,7 @@ const shortId=(value)=>value?value.slice(0,8)+"…":"—";
 
 export default function WorkSpace(){
  const sb=getSupabase();
- const [user,setUser]=useState(null),[space,setSpace]=useState(null),[spaces,setSpaces]=useState([]),[role,setRole]=useState("member"),[section,setSection]=useState("employee");
+ const [user,setUser]=useState(null),[space,setSpace]=useState(null),[spaces,setSpaces]=useState([]),[role,setRole]=useState("member"),[section,setSection]=useState("ceo");
  const [members,setMembers]=useState([]),[projects,setProjects]=useState([]),[tasks,setTasks]=useState([]),[announcements,setAnnouncements]=useState([]),[attendance,setAttendance]=useState([]),[updates,setUpdates]=useState([]),[leaves,setLeaves]=useState([]),[meetings,setMeetings]=useState([]),[messages,setMessages]=useState([]),[documents,setDocuments]=useState([]);
  const [loading,setLoading]=useState(true),[notice,setNotice]=useState("");
  const [projectName,setProjectName]=useState(""),[taskTitle,setTaskTitle]=useState(""),[taskProject,setTaskProject]=useState(""),[taskDue,setTaskDue]=useState(""),[taskAssignee,setTaskAssignee]=useState(""),[taskPriority,setTaskPriority]=useState("normal");
