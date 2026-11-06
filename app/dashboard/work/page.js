@@ -146,12 +146,20 @@ export default function WorkSpace(){
   const {error}=await sb.from("workspace_members").update({manager_id:managerId||null}).eq("id",member.id);
   if(error)setNotice(error.message);else{setNotice("Employee reporting manager updated.");load(space.id);}
  }
- async function setMemberName(member){
+ async function editMemberProfile(member){
   if(!isCEO||member.role==="owner")return;
-  const value=window.prompt("Enter this member's display name",member.display_name||"");
-  if(value===null)return;
-  const {error}=await sb.from("workspace_members").update({display_name:value.trim()||null}).eq("id",member.id);
-  if(error)setNotice(error.message);else{setNotice("Member name updated.");load(space.id);}
+  const displayName=window.prompt("Member display name",member.display_name||"");
+  if(displayName===null)return;
+  const department=window.prompt("Department",member.department||"");
+  if(department===null)return;
+  const jobTitle=window.prompt("Job title",member.job_title||"");
+  if(jobTitle===null)return;
+  const {error}=await sb.from("workspace_members").update({
+   display_name:displayName.trim()||null,
+   department:department.trim()||null,
+   job_title:jobTitle.trim()||null
+  }).eq("id",member.id);
+  if(error)setNotice(error.message);else{setNotice("Member profile updated.");load(space.id);}
  }
  async function removeMember(member){
   if(!isCEO||member.role==="owner"||!window.confirm("Remove this member from the workspace?"))return;
@@ -213,7 +221,7 @@ export default function WorkSpace(){
    <section className="panel-card"><div className="panel-head"><div><h3>Company people & access</h3><p>Add existing accounts, assign roles and connect employees to their reporting manager.</p></div></div>
     <form className="inline-form" onSubmit={addMember}><input aria-label="Existing user account ID" placeholder="Existing user's Supabase account UUID" value={newMemberId} onChange={e=>setNewMemberId(e.target.value)} required/><select value={newMemberRole} onChange={e=>setNewMemberRole(e.target.value)}><option value="manager">Manager</option><option value="member">Employee</option></select><button className="btn btn-primary">＋ Add member</button></form>
     <div className="empty-state">Email invitations and automated onboarding will be added in the next integration phase. For now, add an existing authenticated account by its UUID.</div>
-    {members.map(m=><div className="entry-row member-admin-row" key={m.id}><div className="entry-text"><b>{nameOf(m)}</b><small>{roleName(m.role)} · {m.department||"No department"} · Joined {fmt(m.joined_at)}</small><small>Account ID: {m.user_id}</small></div><div className="member-admin-actions">{m.role==="owner"?<span className="tag tag-active">Company CEO</span>:<><button className="btn btn-secondary" onClick={()=>setMemberName(m)}>Edit name</button><select aria-label="Member role" value={m.role} onChange={e=>changeMemberRole(m,e.target.value)}><option value="manager">Manager</option><option value="member">Employee</option></select>{m.role==="member"&&<select aria-label="Reporting manager" value={m.manager_id||""} onChange={e=>assignManager(m,e.target.value)}><option value="">No manager assigned</option>{managerMembers.map(manager=><option key={manager.user_id} value={manager.user_id}>{nameOf(manager)}</option>)}</select>}<button className="btn btn-secondary" onClick={()=>removeMember(m)}>Remove</button></>}</div></div>)}
+    {members.map(m=><div className="entry-row member-admin-row" key={m.id}><div className="entry-text"><b>{nameOf(m)}</b><small>{roleName(m.role)} · {m.department||"No department"} · Joined {fmt(m.joined_at)}</small><small>Account ID: {m.user_id}</small></div><div className="member-admin-actions">{m.role==="owner"?<span className="tag tag-active">Company CEO</span>:<><button className="btn btn-secondary" onClick={()=>editMemberProfile(m)}>Edit profile</button><select aria-label="Member role" value={m.role} onChange={e=>changeMemberRole(m,e.target.value)}><option value="manager">Manager</option><option value="member">Employee</option></select>{m.role==="member"&&<select aria-label="Reporting manager" value={m.manager_id||""} onChange={e=>assignManager(m,e.target.value)}><option value="">No manager assigned</option>{managerMembers.map(manager=><option key={manager.user_id} value={manager.user_id}>{nameOf(manager)}</option>)}</select>}<button className="btn btn-secondary" onClick={()=>removeMember(m)}>Remove</button></>}</div></div>)}
    </section>
    <div className="work-columns">{taskPanel(true)}{updatePanel(false)}</div>
    {leavePanel(false,true)}
