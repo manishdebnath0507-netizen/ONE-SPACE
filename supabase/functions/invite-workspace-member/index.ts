@@ -32,12 +32,8 @@ Deno.serve(async (req: Request) => {
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const publishableKeys = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ??
-      (publishableKeys ? JSON.parse(publishableKeys).default : undefined);
-    const secretKeys = Deno.env.get("SUPABASE_SECRET_KEYS");
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
-      (secretKeys ? JSON.parse(secretKeys).default : undefined);
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!anonKey || !serviceKey) return reply({ error: "Workspace invitation service is not configured." }, 500);
 
     const userClient = createClient(supabaseUrl, anonKey, {
