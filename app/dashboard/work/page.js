@@ -14,7 +14,7 @@ export default function WorkSpace(){
  const [projectName,setProjectName]=useState(""),[projectDescription,setProjectDescription]=useState(""),[projectDue,setProjectDue]=useState(""),[reviewEmployee,setReviewEmployee]=useState(""),[reviewRating,setReviewRating]=useState("5"),[reviewPeriod,setReviewPeriod]=useState("Monthly"),[reviewStrengths,setReviewStrengths]=useState(""),[reviewImprovements,setReviewImprovements]=useState(""),[reviewGoals,setReviewGoals]=useState(""),[reviews,setReviews]=useState([]),[taskTitle,setTaskTitle]=useState(""),[taskProject,setTaskProject]=useState(""),[taskDue,setTaskDue]=useState(""),[taskAssignee,setTaskAssignee]=useState(""),[taskPriority,setTaskPriority]=useState("normal");
  const [dailyText,setDailyText]=useState(""),[blockers,setBlockers]=useState(""),[leaveStart,setLeaveStart]=useState(""),[leaveEnd,setLeaveEnd]=useState(""),[leaveReason,setLeaveReason]=useState("");
  const [meetingTitle,setMeetingTitle]=useState(""),[meetingAgenda,setMeetingAgenda]=useState(""),[meetingStart,setMeetingStart]=useState(""),[meetingUrl,setMeetingUrl]=useState("");
- const [chatText,setChatText]=useState(""),[newMemberId,setNewMemberId]=useState(""),[newMemberRole,setNewMemberRole]=useState("member"),[docFile,setDocFile]=useState(null),[workSearch,setWorkSearch]=useState("");
+ const [chatText,setChatText]=useState(""),[newMemberId,setNewMemberId]=useState(""),[newMemberRole,setNewMemberRole]=useState("member"),[inviteEmail,setInviteEmail]=useState(""),[inviteName,setInviteName]=useState(""),[inviteRole,setInviteRole]=useState("member"),[inviting,setInviting]=useState(false),[docFile,setDocFile]=useState(null),[workSearch,setWorkSearch]=useState("");
 
  const isCEO=role==="owner"||role==="admin";
  const isManager=role==="manager";
@@ -142,6 +142,23 @@ export default function WorkSpace(){
   const {error}=await sb.from("workspace_messages").insert({workspace_id:space.id,user_id:user.id,message:chatText.trim()});
   if(error)setNotice(error.message);else{setChatText("");load(space.id);}
  }
+ async function inviteMember(e){
+  e.preventDefault();
+  if(!isCEO||!space||!inviteEmail.trim())return;
+  setInviting(true);setNotice("");
+  const {data,error}=await sb.functions.invoke("invite-workspace-member",{body:{
+   workspaceId:space.id,
+   email:inviteEmail.trim().toLowerCase(),
+   role:inviteRole,
+   displayName:inviteName.trim()
+  }});
+  setInviting(false);
+  if(error){setNotice(error.message||"Invitation failed. Please check Supabase Auth email settings.");return;}
+  if(data?.error){setNotice(data.error);return;}
+  setInviteEmail("");setInviteName("");
+  setNotice(data?.message||"Invitation sent.");
+  await load(space.id);
+ }
  async function addMember(e){
   e.preventDefault();if(!isCEO||!newMemberId.trim())return;
   const {error}=await sb.from("workspace_members").insert({workspace_id:space.id,user_id:newMemberId.trim(),role:newMemberRole});
@@ -261,8 +278,17 @@ export default function WorkSpace(){
    <div className="work-columns"><section className="panel-card"><div className="panel-head"><div><h3>Company structure</h3><p>CEO, managers and employees in this workspace.</p></div></div><div className="role-summary-grid"><div><b>{members.filter(m=>m.role==="owner"||m.role==="admin").length}</b><small>CEO / Admin</small></div><div><b>{managerMembers.length}</b><small>Managers</small></div><div><b>{employeeMembers.length}</b><small>Employees</small></div></div></section>
     <section className="panel-card"><div className="panel-head"><div><h3>Delivery overview</h3><p>Company task completion snapshot.</p></div></div><div className="delivery-bar"><span style={{width:(tasks.length?Math.round(completedTasks.length/tasks.length*100):0)+"%"}}/></div><div className="delivery-caption"><b>{tasks.length?Math.round(completedTasks.length/tasks.length*100):0}% completed</b><span>{completedTasks.length} of {tasks.length} tasks</span></div><p className="muted">Use the Manager and Employee portals above to inspect the operational detail.</p></section></div>
    <section className="panel-card" id="work-people"><div className="panel-head"><div><h3>Company people & access</h3><p>Add existing accounts, assign roles and connect employees to their reporting manager.</p></div></div>
-    <form className="inline-form" onSubmit={addMember}><input aria-label="Existing user account ID" placeholder="Existing user's Supabase account UUID" value={newMemberId} onChange={e=>setNewMemberId(e.target.value)} required/><select value={newMemberRole} onChange={e=>setNewMemberRole(e.target.value)}><option value="manager">Manager</option><option value="member">Employee</option></select><button className="btn btn-primary">＋ Add member</button></form>
-    <div className="empty-state">Email invitations and automated onboarding will be added in the next integration phase. For now, add an existing authenticated account by its UUID.</div>
+    <form className="inline-form" onSubmit={inviteMember}>
+     <input type="text" aria-label="Invitee name" placeholder="Full name (optional)" value={inviteName} onChange={e=>setInviteName(e.target.value)}/>
+     <input type="email" aria-label="Work email address" placeholder="Work email address" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} required/>
+     <select aria-label="Invitation role" value={inviteRole} onChange={e=>setInviteRole(e.target.value)}><option value="manager">Manager</option><option value="member">Employee</option></select>
+     <button className="btn btn-primary" disabled={inviting}>{inviting?"Sending invitation…":"＋ Invite by email"}</button>
+    </form>
+    <p className="muted">New members receive a secure Supabase invitation link. They appear in your team after the invitation is created. Email delivery depends on your Supabase Auth SMTP settings.</p>
+    <details className="work-existing-member">
+     <summary>Add an existing ONE SPACE account by ID</summary>
+     <form className="inline-form" onSubmit={addMember}><input aria-label="Existing user account ID" placeholder="Existing user's Supabase account UUID" value={newMemberId} onChange={e=>setNewMemberId(e.target.value)} required/><select value={newMemberRole} onChange={e=>setNewMemberRole(e.target.value)}><option value="manager">Manager</option><option value="member">Employee</option></select><button className="btn btn-secondary">Add existing account</button></form>
+    </details>
     {members.map(m=><div className="entry-row member-admin-row" key={m.id}><div className="entry-text"><b>{nameOf(m)}</b><small>{roleName(m.role)} · {m.department||"No department"} · Joined {fmt(m.joined_at)}</small><small>Account ID: {m.user_id}</small></div><div className="member-admin-actions">{m.role==="owner"?<span className="tag tag-active">Company CEO</span>:<><button className="btn btn-secondary" onClick={()=>editMemberProfile(m)}>Edit profile</button><select aria-label="Member role" value={m.role} onChange={e=>changeMemberRole(m,e.target.value)}><option value="manager">Manager</option><option value="member">Employee</option></select>{m.role==="member"&&<select aria-label="Reporting manager" value={m.manager_id||""} onChange={e=>assignManager(m,e.target.value)}><option value="">No manager assigned</option>{managerMembers.map(manager=><option key={manager.user_id} value={manager.user_id}>{nameOf(manager)}</option>)}</select>}<button className="btn btn-secondary" onClick={()=>removeMember(m)}>Remove</button></>}</div></div>)}
    </section>
    <div className="work-columns">{projectPanel(true)}{taskPanel(true)}</div>
