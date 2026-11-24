@@ -1,0 +1,2 @@
+"use client";
+export default function GlobalError({error,reset}){return <main className="auth-simple"><div className="auth-simple-card" role="alert"><div className="error-icon">!</div><div className="eyebrow">SOMETHING WENT WRONG</div><h1>We couldn't load this page.</h1><p>Try again. If the problem continues, refresh the website or sign in again.</p><button className="btn btn-primary btn-block" onClick={reset}>Try again</button><button className="btn btn-secondary btn-block" onClick={()=>location.href="/dashboard"}>Go to dashboard</button></div></main>;}
