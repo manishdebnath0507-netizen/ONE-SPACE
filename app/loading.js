@@ -1,0 +1,1 @@
+export default function Loading(){return <main className="auth-simple"><div className="auth-simple-card" role="status" aria-live="polite"><div className="brand-mark" style={{margin:"0 auto 16px"}}>O</div><h1>Preparing your space…</h1><p>Loading your ONE SPACE workspace. Please wait.</p></div></main>;}
