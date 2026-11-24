@@ -1,0 +1,2 @@
+import Link from "next/link";
+export default function NotFound(){return <main className="auth-simple"><div className="auth-simple-card"><div className="eyebrow">404 · PAGE NOT FOUND</div><h1>This page isn't here.</h1><p>The link may be old, or the page may have moved.</p><Link className="btn btn-primary btn-block" href="/dashboard">Return to ONE SPACE</Link><Link className="auth-switch" href="/login">Sign in instead</Link></div></main>;}
