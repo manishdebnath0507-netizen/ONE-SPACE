@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./professional-ui.css";
 import PWARegister from "./components/PWARegister";
 
 export const metadata = {
