@@ -2,6 +2,14 @@ import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
 export async function middleware(request) {
+  const pathname = request.nextUrl.pathname;
+  const isWorkRoute = pathname === "/dashboard/work" ||
+    pathname.startsWith("/dashboard/work/") ||
+    (pathname === "/dashboard/office" && request.nextUrl.searchParams.get("scope") === "work");
+  if (isWorkRoute) {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
+  }
+
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

@@ -1,9 +1,10 @@
 import "./globals.css";
+import "./personal-space-refresh.css";
 import PWARegister from "./components/PWARegister";
 
 export const metadata = {
-  title: "ONE SPACE — Your world, in one place",
-  description: "A private space for your files, memories and everyday work.",
+  title: "ONE SPACE — Your Personal Space",
+  description: "Your private home for files, memories, tasks, connections and everyday life.",
   manifest: "/manifest.webmanifest"
 };
 
